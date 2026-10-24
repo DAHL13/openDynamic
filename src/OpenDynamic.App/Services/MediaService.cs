@@ -126,6 +126,26 @@ public sealed class MediaService : IMediaService
         CurrentSessionChangedEventArgs args)
     {
         if (_isDisposed) return;
+        try
+        {
+            await HandleCurrentSessionChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if service is disposed; do not log as error
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unhandled exception in OnSessionManagerCurrentSessionChanged ({ExceptionType}).", ex.GetType().Name);
+        }
+    }
+
+    internal async Task HandleCurrentSessionChangedAsync()
+    {
         await UpdateCurrentSessionAsync();
     }
 
@@ -134,6 +154,26 @@ public sealed class MediaService : IMediaService
         SessionsChangedEventArgs args)
     {
         if (_isDisposed) return;
+        try
+        {
+            await HandleSessionsChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if service is disposed; do not log as error
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unhandled exception in OnSessionManagerSessionsChanged ({ExceptionType}).", ex.GetType().Name);
+        }
+    }
+
+    internal async Task HandleSessionsChangedAsync()
+    {
         await UpdateCurrentSessionAsync();
     }
 
@@ -209,7 +249,27 @@ public sealed class MediaService : IMediaService
     private async void OnCurrentSessionClosed(object? sender, EventArgs e)
     {
         if (_isDisposed) return;
-        Log.Information("Current media session closed by player. Updating media state.");
+        try
+        {
+            Log.Information("Current media session closed by player. Updating media state.");
+            await HandleCurrentSessionClosedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if service is disposed; do not log as error
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unhandled exception in OnCurrentSessionClosed ({ExceptionType}).", ex.GetType().Name);
+        }
+    }
+
+    internal async Task HandleCurrentSessionClosedAsync()
+    {
         await UpdateCurrentSessionAsync();
     }
 

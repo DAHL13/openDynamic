@@ -308,7 +308,22 @@ public sealed class DeviceService : IDisposable
             // Resolve friendly name asynchronously via WinRT DeviceInformation
             _ = Task.Run(async () =>
             {
-                await ProcessUsbDeviceEventAsync(devicePath, eventType, classGuid);
+                try
+                {
+                    await ProcessUsbDeviceEventAsync(devicePath, eventType, classGuid);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Expected during cancellation/shutdown; do not log as error
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Expected if service is disposed; do not log as error
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Exception in background USB device event processing ({ExceptionType}).", ex.GetType().Name);
+                }
             });
         }
         catch (Exception ex)

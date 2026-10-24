@@ -92,6 +92,26 @@ public sealed class WinRtMediaSession : IMediaSession
     {
         if (_isDisposed) return;
 
+        try
+        {
+            await HandleMediaPropertiesChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if session is disposed; do not log as error
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unhandled exception in OnMediaPropertiesChanged ({ExceptionType}).", ex.GetType().Name);
+        }
+    }
+
+    internal async Task HandleMediaPropertiesChangedAsync()
+    {
         await UpdateMediaPropertiesAsync();
         MediaPropertiesChanged?.Invoke(this, EventArgs.Empty);
     }

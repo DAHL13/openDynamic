@@ -342,18 +342,33 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
         _ = Task.Run(() =>
         {
-            float currentVol;
-            bool isMuted;
-
-            lock (_syncLock)
+            try
             {
-                HookDefaultDevice_NoLock();
-                currentVol = _volume;
-                isMuted = _isMuted;
-            }
+                float currentVol;
+                bool isMuted;
 
-            VolumeChanged?.Invoke(this, new VolumeChangedEventArgs(currentVol, isMuted));
-            DefaultDeviceChanged?.Invoke(this, EventArgs.Empty);
+                lock (_syncLock)
+                {
+                    HookDefaultDevice_NoLock();
+                    currentVol = _volume;
+                    isMuted = _isMuted;
+                }
+
+                VolumeChanged?.Invoke(this, new VolumeChangedEventArgs(currentVol, isMuted));
+                DefaultDeviceChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected during shutdown
+            }
+            catch (ObjectDisposedException)
+            {
+                // Expected if service is disposed
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception in OnDefaultDeviceChanged background task ({ExceptionType}).", ex.GetType().Name);
+            }
         });
 
         return 0;
@@ -375,9 +390,24 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
         Log.Debug("IMMNotificationClient: OnDeviceStateChanged (State: {State})", newState);
         _ = Task.Run(() =>
         {
-            lock (_syncLock)
+            try
             {
-                HookDefaultDevice_NoLock();
+                lock (_syncLock)
+                {
+                    HookDefaultDevice_NoLock();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected during shutdown
+            }
+            catch (ObjectDisposedException)
+            {
+                // Expected if service is disposed
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception in OnDeviceStateChanged background task ({ExceptionType}).", ex.GetType().Name);
             }
         });
         return 0;
@@ -403,9 +433,24 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
         Log.Debug("IMMNotificationClient: OnDeviceRemoved for active endpoint");
         _ = Task.Run(() =>
         {
-            lock (_syncLock)
+            try
             {
-                HookDefaultDevice_NoLock();
+                lock (_syncLock)
+                {
+                    HookDefaultDevice_NoLock();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected during shutdown
+            }
+            catch (ObjectDisposedException)
+            {
+                // Expected if service is disposed
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception in OnDeviceRemoved background task ({ExceptionType}).", ex.GetType().Name);
             }
         });
         return 0;
