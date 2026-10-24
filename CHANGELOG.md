@@ -3,6 +3,27 @@
 Todas las modificaciones notables en este proyecto serán documentadas en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y cumple con [SemVer](https://semver.org/).
 
+## [2.0.1] - 2026-10-23 (Correcciones Posteriores a la Auditoría v2.0.0)
+
+### Cambiado
+- **Supresión de GC.Collect Agresivo y Compactación de LOH al Ocultar la Isla (P1):**
+  - Eliminadas las llamadas síncronas a `GC.Collect(generation: 2, mode: GCCollectionMode.Aggressive, blocking: true, compacting: true)` y `LargeObjectHeapCompactionMode.CompactOnce` en `IslandWindow.xaml.cs` cada vez que la Dynamic Island colapsaba a estado `Hidden`.
+  - La auditoría empírica comparativa (documentada en **ADR-032** en `DECISIONS.md`) demostró que la diferencia de memoria privada en estado estable es de apenas ~3.3 MB (muy inferior al umbral de 10 MB), mientras que la llamada forzaba pausas en el hilo de interfaz de usuario de hasta 9.33 ms (> 8 ms), provocando microtirones (*frame hitching*). En sesiones continuas, la gestión de memoria nativa de .NET 10 resulta aún más eficiente (~41.0 MB vs ~43.4 MB).
+  - Se reportan con total transparencia las cifras reales de memoria en `README.md` (~45.3 MB de memoria privada en reposo), preservando estrictamente la regla de oro de 0% CPU y 0 temporizadores en reposo.
+
+### Seguridad
+- **Fijación de Acciones de GitHub por Commit SHA y Soporte de Dependabot (P2):**
+  - Todas las referencias `uses:` en `.github/workflows/ci.yml` y `release.yml` han sido fijadas a SHAs inmutables de 40 caracteres (`actions/checkout@11d5960a326750d5838078e36cf38b85af677262`, `actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9` y `softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65`), mitigando riesgos de alteración maliciosa en la cadena de suministro por mutación de etiquetas.
+  - Incorporado `.github/dependabot.yml` con ecosistemas `github-actions` y `nuget` con frecuencia semanal y límite controlado de solicitudes de extracción simultáneas.
+  - Verificados y restringidos los permisos del `GITHUB_TOKEN`: solo lectura (`contents: read`) en CI y escritura (`contents: write`) restringida exclusivamente al trabajo de empaquetado del lanzamiento.
+
+### Corregido
+- **Aislamiento y Robustez en Manejadores Asíncronos `async void` y Tareas en Segundo Plano (P3):**
+  - Protegidos con bloques `try/catch` integrales todos los manejadores de eventos `async void` en `MediaService` (`OnSessionManagerCurrentSessionChanged`, `OnSessionManagerSessionsChanged`, `OnCurrentSessionClosed`), `WinRtMediaSession` (`OnMediaPropertiesChanged`) y `ScreenshotExpandedView` (`OnCopyImageClick`), impidiendo que excepciones no observadas o fallos transitorios de WinRT/COM alcancen el despachador global de la aplicación.
+  - Protegidas con `try/catch` y registro estructurado seguro en Serilog todas las tareas de fondo de disparar y olvidar (`Task.Run`) en `App.xaml.cs` (apagado programado y prueba de humo), `DeviceService` (procesamiento asíncrono de eventos USB) y `VolumeService` (notificaciones de cambio y remoción de endpoints de audio).
+  - Las excepciones de cancelación (`OperationCanceledException`) y de objetos liberados (`ObjectDisposedException`) durante el cierre de la aplicación se manejan pacíficamente sin registrarse como errores de diagnóstico.
+  - Incorporadas 4 nuevas pruebas unitarias en `AsyncHandlerContainmentTests` demostrando la contención y aislamiento de excepciones sobre sesiones multimedia simuladas.
+
 ## [2.0.0] - 2026-10-05 (Lanzamiento Mayor v2.0.0 y Auditoría Integral de Fin a Fin)
 
 ### Añadido

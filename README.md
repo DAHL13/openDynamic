@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/DAHL13/openDynamic/actions/workflows/ci.yml/badge.svg)](https://github.com/DAHL13/openDynamic/actions/workflows/ci.yml)
 [![Release](https://github.com/DAHL13/openDynamic/actions/workflows/release.yml/badge.svg)](https://github.com/DAHL13/openDynamic/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/Version-v2.0.0-blue.svg)](./docs/release-notes-2.0.0.md)
+[![Version](https://img.shields.io/badge/Version-v2.0.1-blue.svg)](./docs/release-notes-2.0.1.md)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://www.microsoft.com/windows)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -10,7 +10,7 @@
 [![Private Memory](https://img.shields.io/badge/Private%20RAM-~42%20MB%20(%3C80%20MB)-brightgreen)]()
 [![CPU](https://img.shields.io/badge/CPU%20Idle-0.00%25-brightgreen)]()
 
-> **Dynamic Island / Upper Notch para Windows (WPF, .NET 10 — v2.0.0)**  
+> **Dynamic Island / Upper Notch para Windows (WPF, .NET 10 — v2.0.1)**  
 > Una muesca rectangular superior interactiva y contextual (música con color dinámico y espectro FFT, volumen, batería, ahorro de energía, red, periféricos USB/Bluetooth, portapapeles opt-in, privacidad de cámara/micrófono, capturas de pantalla, hardware, hasta 5 temporizadores, cronómetro y reloj ambiental) anclada al marco superior de la pantalla, con animaciones de física de resortes elásticos y consumo ultra bajo de recursos (**0.00% CPU en reposo**).
 
 Repositorio oficial: [https://github.com/DAHL13/openDynamic](https://github.com/DAHL13/openDynamic)
@@ -74,6 +74,7 @@ openDynamic adopta una estética de **muesca rectangular superior (Notch)** pega
 | **Fase 20** | **Ahorro de energía reactivo (WNF + Win32, ResourceProfile en Core, 0% polling)** | **Completada** |
 | **Fase 21** | **Vista previa de capturas de pantalla (FileSystemWatcher reactivo, Drag & Drop Copy, 0% bloqueo)** | **Completada** |
 | **Auditoría v2.0.0** | **Auditoría integral de fin a fin (30 hallazgos resueltos, 0 timers en reposo, 619 pruebas, ADR-031)** | **Completada** |
+| **Parche v2.0.1** | **Correcciones post-auditoría: eliminación de GC agresivo (ADR-032), acciones fijadas por SHA y robustez async (P1-P3)** | **Completado** |
 
 ---
 
@@ -166,20 +167,20 @@ openDynamic está diseñado desde sus cimientos cumpliendo con las directrices d
 
 ---
 
-## Rendimiento y Mediciones Reales (Release v2.0.0)
+## Rendimiento y Mediciones Reales (Release v2.0.1)
 
-En estricto cumplimiento de la **Regla de Oro 1** (0% CPU en reposo y consumo mínimo de memoria), se auditaron y registraron las siguientes métricas reales sobre el binario compilado en `Release` (Windows 11 Pro 24H2, Ryzen 7 5700G, .NET 10):
+En estricto cumplimiento de la **Regla de Oro 1** (0% CPU en reposo y consumo mínimo de memoria), se auditaron y registraron las siguientes métricas reales sobre el binario compilado en `Release` (Windows 11 Pro 24H2, Ryzen 7 5700G, .NET 10) tras la eliminación de la recolección forzada de memoria (ADR-032):
 
 | Parámetro / Métrica | Meta Técnica | Medición Real Obtenida | Estado |
 |---|---|---|:---:|
-| **Memoria Privada Comprometida (`PrivateMemorySize64`)** | < 80 MB | **~41.8 MB** (Working Set compartido D3D/WPF: ~158 MB) | ✔ **Superada ampliamente** |
+| **Memoria Privada Comprometida (`PrivateMemorySize64`)** | < 80 MB | **~45.3 MB** (Working Set compartido D3D/WPF: ~122–127 MB; gestión natural de .NET 10 sin forzar GC) | ✔ **Superada ampliamente** |
 | **Consumo de CPU en Reposo (5 min, estado `Hidden`)** | < 0.5% (ideal 0.0%) | **0.00%** (0 timers activos en reposo) | ✔ **Cumplida estrictamente** |
-| **Consumo de CPU durante Animación de Resorte** | < 5.0% | **< 1.0%** (pico transitorio) | ✔ **Fluido a 60-144 FPS** |
+| **Consumo de CPU durante Animación de Resorte** | < 5.0% | **< 1.0%** (pico transitorio) | ✔ **Fluido a 60-144 FPS sin tirones** |
 | **Visualizador de Espectro FFT (Carga de CPU activa)** | < 2.0% | **~0.09% - 1.0%** (búferes fijos preasignados) | ✔ **Presupuesto cumplido** |
 | **Visualizador de Espectro en Pausa / Reposo** | 0.0% CPU | **0.00%** (captura y bucle de render desuscritos) | ✔ **0% en reposo absoluto** |
 | **Asignaciones de Memoria en Cuadro de Audio** | 0 B / frame | **0 B** (búferes fijos preasignados y MemoryMarshal) | ✔ **Cero presión de GC** |
 | **Suscripción al Bucle de Composición WPF** | Desuscrito en reposo | **0 suscripciones** a `CompositionTarget.Rendering` al asentarse | ✔ **Cero bucles ocultos** |
-| **Compilación Estricta y Suite de Pruebas** | 0 advertencias, 100% tests | **0 advertencias, 619/619 pruebas en verde** | ✔ **Código auditado** |
+| **Compilación Estricta y Suite de Pruebas** | 0 advertencias, 100% tests | **0 advertencias, 623/623 pruebas en verde** | ✔ **Código auditado** |
 
 ---
 
@@ -225,6 +226,7 @@ openDynamic incorpora un widget de reloj ambiental diseñado para consultar la h
 
 ## Documentación Técnica y Gobernanza
 
+- **[Notas de Lanzamiento v2.0.1 (`docs/release-notes-2.0.1.md`)](./docs/release-notes-2.0.1.md):** Correcciones de rendimiento (ADR-032), fijación de acciones de CI y robustez asíncrona.
 - **[Notas de Lanzamiento v2.0.0 (`docs/release-notes-2.0.0.md`)](./docs/release-notes-2.0.0.md):** Resumen ejecutivo de las 10 nuevas fases, mejoras de rendimiento y guía de actualización desde `v1.0.0`.
 - **[Informe de Auditoría Integral v2.0.0 (`docs/auditoria-v2.0.0.md`)](./docs/auditoria-v2.0.0.md):** Auditoría de extremo a extremo (Pasadas A y B), resolución de los 30 hallazgos (`AUD-001` a `AUD-030`) y mediciones reales Antes vs. Después.
 - **[Arquitectura y Guía para Desarrolladores (`docs/arquitectura.md`)](./docs/arquitectura.md):** Diagramas conceptuales de capas (Core vs. App), los 12 widgets del sistema, flujo del `IslandOrchestrator`, ciclo de vida de la FSM y la **Guía de 10 pasos** para crear e integrar nuevos widgets desde cero.
