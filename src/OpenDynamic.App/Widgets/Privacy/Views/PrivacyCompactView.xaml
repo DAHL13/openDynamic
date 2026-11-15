@@ -60,7 +60,7 @@
         <!-- Descriptive Text -->
         <TextBlock Grid.Column="1"
                    Text="{Binding Title}"
-                   Foreground="#FFFFFFFF"
+                   Foreground="{DynamicResource AppTextPrimaryBrush}"
                    FontSize="12"
                    FontWeight="SemiBold"
                    VerticalAlignment="Center"

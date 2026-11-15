@@ -25,7 +25,7 @@
         </Grid.RowDefinitions>
 
         <!-- Mode Selector Segmented Bar -->
-        <Border Grid.Row="0" Background="#1C1C1E" CornerRadius="8" Padding="2" HorizontalAlignment="Center" Margin="0,0,0,4">
+        <Border Grid.Row="0" Background="{DynamicResource AppSubtleSegmentBrush}" CornerRadius="8" Padding="2" HorizontalAlignment="Center" Margin="0,0,0,4">
             <StackPanel Orientation="Horizontal">
                 <Button Content="Normal"
                         Command="{Binding SwitchToStandardCommand}"
@@ -173,8 +173,8 @@
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
-                        Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="#2C2C2E"
+                        Foreground="{DynamicResource AppControlTextBrush}"
+                        Background="{DynamicResource AppControlBackgroundBrush}"
                         BorderThickness="0"
                         Cursor="Hand"
                         Margin="0,0,4,0"
@@ -184,8 +184,8 @@
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
-                        Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="#2C2C2E"
+                        Foreground="{DynamicResource AppControlTextBrush}"
+                        Background="{DynamicResource AppControlBackgroundBrush}"
                         BorderThickness="0"
                         Cursor="Hand"
                         Margin="0,0,4,0"
@@ -195,8 +195,8 @@
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
-                        Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="#2C2C2E"
+                        Foreground="{DynamicResource AppControlTextBrush}"
+                        Background="{DynamicResource AppControlBackgroundBrush}"
                         BorderThickness="0"
                         Cursor="Hand"
                         Margin="0,0,4,0"
@@ -206,8 +206,8 @@
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
-                        Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="#2C2C2E"
+                        Foreground="{DynamicResource AppControlTextBrush}"
+                        Background="{DynamicResource AppControlBackgroundBrush}"
                         BorderThickness="0"
                         Cursor="Hand"
                         AutomationProperties.Name="Preajuste quince minutos" />
@@ -216,7 +216,7 @@
 
         <!-- Multi-Timer Active List -->
         <Border Grid.Row="5"
-                Background="#141416"
+                Background="{DynamicResource AppSubtleListBrush}"
                 CornerRadius="6"
                 Padding="6,2"
                 Margin="0,0,0,0">
@@ -255,13 +255,13 @@
                                         Command="{Binding TogglePlayPauseCommand}"
                                         Width="18"
                                         Height="18"
-                                        Background="#2C2C2E"
+                                        Background="{DynamicResource AppControlBackgroundBrush}"
                                         BorderThickness="0"
                                         Cursor="Hand"
                                         Margin="0,0,4,0"
                                         AutomationProperties.Name="Pausar o reanudar temporizador">
                                     <Path Data="{Binding PlayPauseIconData}"
-                                          Fill="{DynamicResource AppTextPrimaryBrush}"
+                                          Fill="{DynamicResource AppControlTextBrush}"
                                           Width="7"
                                           Height="7"
                                           Stretch="Uniform" />
@@ -272,7 +272,7 @@
                                         Command="{Binding DeleteCommand}"
                                         Width="18"
                                         Height="18"
-                                        Background="#2C2C2E"
+                                        Background="{DynamicResource AppControlBackgroundBrush}"
                                         BorderThickness="0"
                                         Cursor="Hand"
                                         AutomationProperties.Name="Eliminar temporizador">

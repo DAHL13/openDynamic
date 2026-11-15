@@ -11,7 +11,27 @@
         <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#FFAAAAAA" />
         <SolidColorBrush x:Key="AppTextMutedBrush" Color="#FF8E8E93" />
         <SolidColorBrush x:Key="AppControlBackgroundBrush" Color="#FF2C2C2E" />
+        <SolidColorBrush x:Key="AppControlTextBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="AppSubtleSurfaceBrush" Color="#15FFFFFF" />
+        <SolidColorBrush x:Key="AppSubtleListBrush" Color="#FF141416" />
+        <SolidColorBrush x:Key="AppSubtleSegmentBrush" Color="#FF1C1C1E" />
+        <SolidColorBrush x:Key="AppSubtleTrackBrush" Color="#33FFFFFF" />
         <SolidColorBrush x:Key="AppAccentBrush" Color="#FFFFFFFF" />
         <SolidColorBrush x:Key="AppAccentTextBrush" Color="#FF000000" />
+
+        <!-- Settings Window Theme Resources -->
+        <SolidColorBrush x:Key="AppSettingsWindowBackgroundBrush" Color="#FF131418" />
+        <SolidColorBrush x:Key="AppSettingsHeaderBackgroundBrush" Color="#FF181920" />
+        <SolidColorBrush x:Key="AppSettingsHeaderBorderBrush" Color="#FF252730" />
+        <SolidColorBrush x:Key="AppSettingsCardBackgroundBrush" Color="#FF1C1E24" />
+        <SolidColorBrush x:Key="AppSettingsCardBorderBrush" Color="#FF2A2D36" />
+        <SolidColorBrush x:Key="AppSettingsInputBackgroundBrush" Color="#FF1C1C1E" />
+        <SolidColorBrush x:Key="AppSettingsInputBorderBrush" Color="#FF3B4252" />
+        <SolidColorBrush x:Key="AppSettingsButtonBackgroundBrush" Color="#FF252A36" />
+        <SolidColorBrush x:Key="AppSettingsTextPrimaryBrush" Color="#FFF0F2F5" />
+        <SolidColorBrush x:Key="AppSettingsTextSecondaryBrush" Color="#FFCBD5E1" />
+        <SolidColorBrush x:Key="AppSettingsTextMutedBrush" Color="#FF9CA3AF" />
+        <SolidColorBrush x:Key="AppSettingsAccentBrush" Color="#FF60A5FA" />
+        <SolidColorBrush x:Key="AppSettingsBadgeBrush" Color="#FF38BDF8" />
     </Application.Resources>
 </Application>

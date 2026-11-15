@@ -85,14 +85,14 @@
 
         <!-- Optimizations Row -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left">
-            <Border Background="#1AFFFFFF" CornerRadius="4" Padding="6,2.5" Margin="0,0,6,0">
-                <TextBlock Text="Resortes amortiguados" Foreground="#CCFFFFFF" FontSize="9" />
+            <Border Background="{DynamicResource AppSubtleSurfaceBrush}" CornerRadius="4" Padding="6,2.5" Margin="0,0,6,0">
+                <TextBlock Text="Resortes amortiguados" Foreground="{DynamicResource AppTextSecondaryBrush}" FontSize="9" />
             </Border>
-            <Border Background="#1AFFFFFF" CornerRadius="4" Padding="6,2.5" Margin="0,0,6,0">
-                <TextBlock Text="Telemetría a 5s" Foreground="#CCFFFFFF" FontSize="9" />
+            <Border Background="{DynamicResource AppSubtleSurfaceBrush}" CornerRadius="4" Padding="6,2.5" Margin="0,0,6,0">
+                <TextBlock Text="Telemetría a 5s" Foreground="{DynamicResource AppTextSecondaryBrush}" FontSize="9" />
             </Border>
-            <Border Background="#1AFFFFFF" CornerRadius="4" Padding="6,2.5">
-                <TextBlock Text="Espectro ligero" Foreground="#CCFFFFFF" FontSize="9" />
+            <Border Background="{DynamicResource AppSubtleSurfaceBrush}" CornerRadius="4" Padding="6,2.5">
+                <TextBlock Text="Espectro ligero" Foreground="{DynamicResource AppTextSecondaryBrush}" FontSize="9" />
             </Border>
         </StackPanel>
     </Grid>

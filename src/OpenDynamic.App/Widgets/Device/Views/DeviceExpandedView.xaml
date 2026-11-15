@@ -19,7 +19,7 @@
 
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,10">
-            <TextBlock Foreground="#88FFFFFF"
+            <TextBlock Foreground="{DynamicResource AppTextMutedBrush}"
                        FontSize="11"
                        FontWeight="Medium">
                 <TextBlock.Style>
@@ -191,7 +191,7 @@
                         </Style>
                     </Border.Style>
                 </Border>
-                <TextBlock Foreground="#88FFFFFF"
+                <TextBlock Foreground="{DynamicResource AppTextMutedBrush}"
                            FontSize="10">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">

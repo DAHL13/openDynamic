@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using CommunityToolkit.Mvvm.Messaging;
+using OpenDynamic.App.Infrastructure;
 using OpenDynamic.App.Widgets.Messages;
 using OpenDynamic.Core.Animation;
 using OpenDynamic.Core.State;
@@ -45,6 +46,18 @@ public partial class IslandView : UserControl
     public IslandView()
     {
         InitializeComponent();
+        Loaded += (_, _) => AccessibilityThemeManager.ThemeChanged += OnThemeChanged;
+        Unloaded += (_, _) => AccessibilityThemeManager.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged(object? sender, bool isHighContrast)
+    {
+        if (isHighContrast)
+        {
+            _isAccentApplied = false;
+            _currentAccentColor = null;
+            ApplyAccentBorder(null);
+        }
     }
 
     /// <summary>
@@ -479,6 +492,11 @@ public partial class IslandView : UserControl
     /// </summary>
     public void ApplyAccentBorder(Color? accentColor)
     {
+        if (SystemParameters.HighContrast || AccessibilityThemeManager.IsHighContrast)
+        {
+            accentColor = null;
+        }
+
         // Cancel and decouple any previous animation on Border.BorderBrushProperty (WPF priority rule)
         MainCapsuleBorder.BeginAnimation(Border.BorderBrushProperty, null);
         SatelliteBorder.BeginAnimation(Border.BorderBrushProperty, null);

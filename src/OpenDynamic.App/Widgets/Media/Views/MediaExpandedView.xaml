@@ -276,6 +276,9 @@
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{DynamicResource {x:Static SystemParameters.HighContrastKey}}" Value="True">
+                                    <Setter TargetName="circleBorder" Property="Background" Value="{DynamicResource AppAccentBrush}" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsPlaying}" Value="True">
                                     <Setter TargetName="playPath" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="pausePath" Property="Visibility" Value="Visible" />

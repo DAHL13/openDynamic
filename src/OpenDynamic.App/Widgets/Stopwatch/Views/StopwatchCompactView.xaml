@@ -24,7 +24,7 @@
                   AutomationProperties.Name="Icono de cronómetro" />
 
             <!-- Lap Badge if recorded -->
-            <Border Background="#2C2C2E"
+            <Border Background="{DynamicResource AppControlBackgroundBrush}"
                     CornerRadius="4"
                     Padding="4,1"
                     Margin="0,0,6,0"

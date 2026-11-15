@@ -37,7 +37,7 @@
             <TextBlock Text="{Binding WeekNumberText}"
                        FontSize="11"
                        FontWeight="Medium"
-                       Foreground="{DynamicResource AppAccentBrush}"
+                       Foreground="{DynamicResource AppControlTextBrush}"
                        VerticalAlignment="Center" />
         </Border>
 

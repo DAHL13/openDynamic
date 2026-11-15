@@ -105,7 +105,7 @@
             <!-- Title & RAM Badge -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Portapapeles"
-                           Foreground="#FFFFFFFF"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
@@ -151,7 +151,7 @@
                     Focusable="False"
                     Click="OnClearClick"
                     Cursor="Hand"
-                    Foreground="#88FFFFFF"
+                    Foreground="{DynamicResource AppTextMutedBrush}"
                     FontSize="11"
                     FontWeight="Medium"
                     Background="Transparent"
@@ -174,7 +174,7 @@
         <Grid Grid.Row="1">
             <!-- Empty State Notice -->
             <TextBlock Text="El historial en memoria está vacío"
-                       Foreground="#66FFFFFF"
+                       Foreground="{DynamicResource AppTextMutedBrush}"
                        FontSize="11"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center">
@@ -212,8 +212,8 @@
                         <DataTemplate DataType="{x:Type clipboard:ClipboardItem}">
                             <!-- Item Card -->
                             <Border Margin="0,0,4,4"
-                                    Background="#15FFFFFF"
-                                    BorderBrush="#1AFFFFFF"
+                                    Background="{DynamicResource AppSubtleSurfaceBrush}"
+                                    BorderBrush="{DynamicResource AppBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="6"
                                     Padding="8,5,8,5"
@@ -243,7 +243,7 @@
                                     <!-- Preview Text -->
                                     <TextBlock Grid.Column="1"
                                                Text="{Binding DisplayPreview}"
-                                               Foreground="#E6FFFFFF"
+                                               Foreground="{DynamicResource AppTextPrimaryBrush}"
                                                FontSize="11"
                                                FontWeight="Normal"
                                                VerticalAlignment="Center"

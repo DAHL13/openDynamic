@@ -95,24 +95,14 @@
 
         <!-- Notice Text Column -->
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-            <TextBlock Foreground="#FFFFFFFF"
+            <TextBlock Foreground="{DynamicResource AppTextPrimaryBrush}"
                        FontSize="12"
                        FontWeight="SemiBold"
-                       TextTrimming="CharacterEllipsis">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="Text" Value="{Binding TransientTitle}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding TransientSubtitle, Converter={x:Null}}" Value="">
-                                <Setter Property="Text" Value="{Binding TransientTitle}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+                       TextTrimming="CharacterEllipsis"
+                       Text="{Binding TransientTitle}" />
 
             <TextBlock Text="{Binding TransientSubtitle}"
-                       Foreground="#AAFFFFFF"
+                       Foreground="{DynamicResource AppTextSecondaryBrush}"
                        FontSize="10"
                        FontWeight="Normal"
                        TextTrimming="CharacterEllipsis">
