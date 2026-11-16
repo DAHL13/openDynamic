@@ -76,10 +76,10 @@ public static class HotkeyParser
             return false;
         }
 
-        var parts = input.Split(['+', '-'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length == 0)
+        var parts = input.Split(['+', '-'], StringSplitOptions.TrimEntries);
+        if (parts.Length == 0 || parts.Any(string.IsNullOrEmpty))
         {
-            errorMessage = "No valid key parts found in hotkey string.";
+            errorMessage = "Hotkey string contains empty key segments.";
             return false;
         }
 
@@ -92,19 +92,39 @@ public static class HotkeyParser
                 part.Equals("Windows", StringComparison.OrdinalIgnoreCase) ||
                 part.Equals("Super", StringComparison.OrdinalIgnoreCase))
             {
+                if ((modifiers & HotkeyModifiers.Windows) != 0)
+                {
+                    errorMessage = "Duplicate modifier 'Win'.";
+                    return false;
+                }
                 modifiers |= HotkeyModifiers.Windows;
             }
             else if (part.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) ||
                      part.Equals("Control", StringComparison.OrdinalIgnoreCase))
             {
+                if ((modifiers & HotkeyModifiers.Control) != 0)
+                {
+                    errorMessage = "Duplicate modifier 'Ctrl'.";
+                    return false;
+                }
                 modifiers |= HotkeyModifiers.Control;
             }
             else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase))
             {
+                if ((modifiers & HotkeyModifiers.Alt) != 0)
+                {
+                    errorMessage = "Duplicate modifier 'Alt'.";
+                    return false;
+                }
                 modifiers |= HotkeyModifiers.Alt;
             }
             else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase))
             {
+                if ((modifiers & HotkeyModifiers.Shift) != 0)
+                {
+                    errorMessage = "Duplicate modifier 'Shift'.";
+                    return false;
+                }
                 modifiers |= HotkeyModifiers.Shift;
             }
             else
@@ -116,6 +136,12 @@ public static class HotkeyParser
                 }
                 primaryKeyToken = part;
             }
+        }
+
+        if (modifiers == HotkeyModifiers.None)
+        {
+            errorMessage = "Global hotkey requires at least one modifier key (Win, Ctrl, Alt, or Shift).";
+            return false;
         }
 
         if (primaryKeyToken == null)
@@ -140,16 +166,10 @@ public static class HotkeyParser
         if ((modifiers & HotkeyModifiers.Alt) != 0) normalizedParts.Add("Alt");
         if ((modifiers & HotkeyModifiers.Shift) != 0) normalizedParts.Add("Shift");
 
-        // Format primary key nicely
+        // Format primary key cleanly (initial uppercase + lowercase tail gives e.g. F1..F24, Del, Space)
         string normalizedKey = primaryKeyToken.Length == 1
             ? primaryKeyToken.ToUpperInvariant()
             : char.ToUpperInvariant(primaryKeyToken[0]) + primaryKeyToken[1..].ToLowerInvariant();
-
-        // Handle special key capitalizations like F1, PageUp, etc.
-        if (normalizedKey.StartsWith('f') && normalizedKey.Length >= 2 && char.IsDigit(normalizedKey[1]))
-        {
-            normalizedKey = "F" + normalizedKey[1..];
-        }
 
         normalizedParts.Add(normalizedKey);
         string normalizedString = string.Join("+", normalizedParts);
