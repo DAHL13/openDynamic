@@ -1294,7 +1294,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _settings.EnableMicrophoneIndicator = value;
         _settingsService.SaveDebounced();
         UpdatePrivacyMonitorLifecycle();
-        _getIslandWindow?.Invoke()?.ApplySettingsAndReposition();
+        _getIslandWindow?.Invoke()?.RefreshPrivacyIndicators();
         _orchestrator.UpdateOrchestration();
     }
 
@@ -1303,7 +1303,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _settings.EnableCameraIndicator = value;
         _settingsService.SaveDebounced();
         UpdatePrivacyMonitorLifecycle();
-        _getIslandWindow?.Invoke()?.ApplySettingsAndReposition();
+        _getIslandWindow?.Invoke()?.RefreshPrivacyIndicators();
         _orchestrator.UpdateOrchestration();
     }
 
@@ -1428,7 +1428,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         _settings.HideOnFullscreen = value;
         _settingsService.SaveDebounced();
-        ApplyPositionLive();
+        _getIslandWindow?.Invoke()?.RefreshFullscreenMonitoring();
     }
 
     partial void OnStartWithWindowsChanged(bool value)
