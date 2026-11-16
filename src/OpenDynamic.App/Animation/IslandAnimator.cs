@@ -163,21 +163,17 @@ public sealed class IslandAnimator : IDisposable
     /// </summary>
     public void SetSpringParameters(double stiffness, double damping, double mass = 1.0)
     {
-        WidthSpring.Stiffness = stiffness;
-        WidthSpring.Damping = damping;
-        WidthSpring.Mass = mass;
+        ConfigureSpring(WidthSpring, stiffness, damping, mass);
+        ConfigureSpring(HeightSpring, stiffness, damping, mass);
+        ConfigureSpring(CornerRadiusSpring, stiffness, damping, mass);
+        ConfigureSpring(OpacitySpring, stiffness, damping, mass);
+    }
 
-        HeightSpring.Stiffness = stiffness;
-        HeightSpring.Damping = damping;
-        HeightSpring.Mass = mass;
-
-        CornerRadiusSpring.Stiffness = stiffness;
-        CornerRadiusSpring.Damping = damping;
-        CornerRadiusSpring.Mass = mass;
-
-        OpacitySpring.Stiffness = stiffness;
-        OpacitySpring.Damping = damping;
-        OpacitySpring.Mass = mass;
+    private static void ConfigureSpring(Spring spring, double stiffness, double damping, double mass)
+    {
+        spring.Stiffness = stiffness;
+        spring.Damping = damping;
+        spring.Mass = mass;
     }
 
     /// <summary>
@@ -229,25 +225,7 @@ public sealed class IslandAnimator : IDisposable
         double dt = (double)(now - _lastTimestamp) / Stopwatch.Frequency;
         _lastTimestamp = now;
 
-        if (dt <= 0.0)
-        {
-            return;
-        }
-
-        double clampedDt = Math.Min(dt, MaxDeltaTimeSeconds);
-
-        WidthSpring.Step(clampedDt);
-        HeightSpring.Step(clampedDt);
-        CornerRadiusSpring.Step(clampedDt);
-        OpacitySpring.Step(clampedDt);
-
-        FrameUpdated?.Invoke(this, EventArgs.Empty);
-
-        if (IsSettled)
-        {
-            UnsubscribeRendering();
-            Settled?.Invoke(this, EventArgs.Empty);
-        }
+        Step(dt);
     }
 
     private void SubscribeRendering()
