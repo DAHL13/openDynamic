@@ -1132,6 +1132,10 @@ public partial class IslandWindow : Window
         }
     }
 
+    private bool IsInteractionDragOrCaptureActive() =>
+        _orchestrator.ActivePrimaryWidget is Widgets.Screenshot.ScreenshotWidget { IsFileDragInProgress: true } ||
+        Mouse.Captured != null;
+
     private void OnHoverLeaveTimerTick(object? sender, EventArgs e)
     {
         _hoverLeaveTimer.Stop();
@@ -1139,6 +1143,13 @@ public partial class IslandWindow : Window
 
         if (!IsPhysicalCursorOverInteractiveZone())
         {
+            if (IsInteractionDragOrCaptureActive())
+            {
+                // Defer hover-leave collapse while a screenshot FileDrop drag or slider mouse capture is in progress
+                _hoverLeaveTimer.Start();
+                return;
+            }
+
             Log.Debug("[Hover] Leave Timer Fired -> Collapsing");
 
             if (_orchestrator.IsHovering)

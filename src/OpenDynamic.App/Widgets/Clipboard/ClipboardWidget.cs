@@ -80,6 +80,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
     public bool IsUrl => CurrentKind == ClipboardItemKind.Url;
     public bool IsImage => CurrentKind == ClipboardItemKind.Image;
     public bool IsFiles => CurrentKind == ClipboardItemKind.Files;
+    public bool ShowClipboardPreview => _settings.ShowClipboardPreview;
 
     public ObservableCollection<ClipboardItem> RecentItems { get; } = new();
 
@@ -182,6 +183,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
 
     public void RefreshRecentItems()
     {
+        OnPropertyChanged(nameof(ShowClipboardPreview));
         var items = _clipboardService.HistoryManager.GetRecentItems();
         RecentItems.Clear();
         foreach (var it in items)

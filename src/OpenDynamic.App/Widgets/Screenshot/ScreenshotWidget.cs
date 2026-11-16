@@ -151,6 +151,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     public bool IsTrashStep0 => _trashConfirmationStep == 0;
     public bool IsTrashStep1 => _trashConfirmationStep == 1;
     public bool IsTrashStep2 => _trashConfirmationStep == 2;
+    public bool IsFileDragInProgress { get; private set; }
 
     public ObservableCollection<ScreenshotEntry> RecentItems { get; } = new();
 
@@ -465,6 +466,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         try
         {
+            IsFileDragInProgress = true;
             var dataObject = new DataObject(DataFormats.FileDrop, new[] { entry.FilePath });
             DragDrop.DoDragDrop(dragSource, dataObject, DragDropEffects.Copy);
             Log.Information("Completed FileDrop drag operation with DragDropEffects.Copy (Ext={Extension}).", entry.Extension);
@@ -474,6 +476,10 @@ public sealed class ScreenshotWidget : IslandWidgetBase
         {
             Log.Warning(ex, "Error during screenshot Drag & Drop operation.");
             return false;
+        }
+        finally
+        {
+            IsFileDragInProgress = false;
         }
     }
 
