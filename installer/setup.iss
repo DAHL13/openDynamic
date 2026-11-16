@@ -90,7 +90,7 @@ Type: filesandordirs; Name: "{app}\hook"
 Type: files; Name: "{app}\OpenDynamic.Hook.exe"
 
 [UninstallDelete]
-Type: files; Name: "{app}\*.*"
+Type: filesandordirs; Name: "{app}\*"
 Type: dirifempty; Name: "{app}"
 
 [Code]
@@ -135,11 +135,12 @@ var
   ErrorCode: Integer;
 begin
   Result := True;
-  if not IsDotNet10DesktopInstalled then
+  if (not IsDotNet10DesktopInstalled) and (not WizardSilent) then
   begin
     if MsgBox(CustomMessage('DotNetPrompt'), mbConfirmation, MB_YESNO) = IDYES then
     begin
       ShellExec('open', 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+      Result := False;
     end;
   end;
 end;
@@ -162,7 +163,7 @@ begin
     SettingsDir := ExpandConstant('{userappdata}\openDynamic');
     LogsDir := ExpandConstant('{localappdata}\openDynamic');
 
-    if DirExists(SettingsDir) or DirExists(LogsDir) then
+    if (not UninstallSilent) and (DirExists(SettingsDir) or DirExists(LogsDir)) then
     begin
       if MsgBox(CustomMessage('KeepSettingsPrompt'), mbConfirmation, MB_YESNO) = IDNO then
       begin
