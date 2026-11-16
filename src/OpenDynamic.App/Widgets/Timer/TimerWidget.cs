@@ -99,7 +99,7 @@ public sealed class TimerDisplayItem : ObservableObject
         OnPropertyChanged(nameof(PlayPauseIconData));
     }
 
-    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    internal static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
     {
         var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
         brush.Freeze();
@@ -115,6 +115,9 @@ public sealed class TimerDisplayItem : ObservableObject
 /// </summary>
 public sealed class TimerWidget : IslandWidgetBase
 {
+    private static readonly SolidColorBrush StatusAlertBrush = TimerDisplayItem.CreateFrozenBrush(0xFF, 0x45, 0x3A);
+    private static readonly SolidColorBrush StatusBreakBrush = TimerDisplayItem.CreateFrozenBrush(0x34, 0xC7, 0x59);
+    private static readonly SolidColorBrush StatusActiveBrush = TimerDisplayItem.CreateFrozenBrush(0xFF, 0x9F, 0x0A);
     private readonly ITimerCollection _timerCollection;
     private readonly AppSettings _settings;
     private readonly TimingUiCoordinator _timingCoordinator;
@@ -180,9 +183,9 @@ public sealed class TimerWidget : IslandWidgetBase
     {
         get
         {
-            if (_isCompletedAlert) return new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A)); // Red
-            if (PrimaryController.Mode == TimerMode.PomodoroBreak) return new SolidColorBrush(Color.FromRgb(0x34, 0xC7, 0x59)); // Green
-            return new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)); // Orange
+            if (_isCompletedAlert) return StatusAlertBrush; // Red
+            if (PrimaryController.Mode == TimerMode.PomodoroBreak) return StatusBreakBrush; // Green
+            return StatusActiveBrush; // Orange
         }
     }
 

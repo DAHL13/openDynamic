@@ -18,6 +18,14 @@ namespace OpenDynamic.App.Widgets.Stopwatch;
 /// </summary>
 public sealed class StopwatchWidget : IslandWidgetBase
 {
+    private static readonly SolidColorBrush ActiveBlueBrush = CreateFrozenBlueBrush();
+
+    private static SolidColorBrush CreateFrozenBlueBrush()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
+        brush.Freeze();
+        return brush;
+    }
     private readonly IStopwatchController _controller;
     private readonly AppSettings _settings;
     private readonly TimingUiCoordinator _timingCoordinator;
@@ -50,7 +58,7 @@ public sealed class StopwatchWidget : IslandWidgetBase
         }
     }
 
-    public SolidColorBrush StatusColorBrush => new(Color.FromRgb(0x0A, 0x84, 0xFF)); // iOS/macOS Dynamic Island System Blue
+    public SolidColorBrush StatusColorBrush => ActiveBlueBrush; // iOS/macOS Dynamic Island System Blue
 
     public string PlayPauseIconData => _controller.State == StopwatchState.Running
         ? "M 4,2 H 7 V 14 H 4 Z M 9,2 H 12 V 14 H 9 Z" // Pause bars

@@ -244,7 +244,8 @@ public sealed class ScreenshotWatcherService : IDisposable
         int? decodePixelWidth,
         out BitmapSource? bitmap,
         out int originalPixelWidth,
-        out int originalPixelHeight)
+        out int originalPixelHeight,
+        bool decodeThumbnail = true)
     {
         bitmap = null;
         originalPixelWidth = 0;
@@ -267,6 +268,24 @@ public sealed class ScreenshotWatcherService : IDisposable
                 if (fileStream.Length <= 0 || fileStream.Length > MaxSupportedFileSizeBytes)
                 {
                     return false;
+                }
+
+                if (!decodeThumbnail)
+                {
+                    // When thumbnails are disabled, read only image header dimensions directly without buffering or decoding pixels.
+                    var headerDecoder = BitmapDecoder.Create(
+                        fileStream,
+                        BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.DelayCreation,
+                        BitmapCacheOption.None);
+
+                    if (headerDecoder.Frames.Count == 0)
+                    {
+                        return false;
+                    }
+
+                    originalPixelWidth = headerDecoder.Frames[0].PixelWidth;
+                    originalPixelHeight = headerDecoder.Frames[0].PixelHeight;
+                    return originalPixelWidth > 0 && originalPixelHeight > 0;
                 }
 
                 fileBytes = new byte[fileStream.Length];
@@ -528,17 +547,20 @@ public sealed class ScreenshotWatcherService : IDisposable
                 return;
             }
 
-            int? decodeWidth = _settings.ShowScreenshotThumbnail ? ThumbnailDecodePixelWidth : 64;
+            bool decodeThumbnail = _settings.ShowScreenshotThumbnail;
+            int? decodeWidth = decodeThumbnail ? ThumbnailDecodePixelWidth : null;
             if (!TryLoadFrozenBitmapFromDisk(
                 normalizedPath,
                 decodeWidth,
                 out BitmapSource? frozenThumbnail,
                 out int pixelWidth,
-                out int pixelHeight))
+                out int pixelHeight,
+                decodeThumbnail))
             {
                 return;
             }
 
+            PruneRecentlyProcessed(nowUtc);
             _recentlyProcessedUtc[normalizedPath] = nowUtc;
 
             var entry = _history.Add(
@@ -547,7 +569,7 @@ public sealed class ScreenshotWatcherService : IDisposable
                 pixelWidth: pixelWidth,
                 pixelHeight: pixelHeight);
 
-            BitmapSource? thumbnailForDisplay = _settings.ShowScreenshotThumbnail ? frozenThumbnail : null;
+            BitmapSource? thumbnailForDisplay = decodeThumbnail ? frozenThumbnail : null;
 
             // Privacy: Log strictly non-PII metadata (extension, size, dimensions)
             Log.Information(
@@ -580,6 +602,22 @@ public sealed class ScreenshotWatcherService : IDisposable
         finally
         {
             _inFlightPaths.TryRemove(normalizedPath, out _);
+        }
+    }
+
+    private void PruneRecentlyProcessed(DateTimeOffset nowUtc)
+    {
+        if (_recentlyProcessedUtc.Count <= 16)
+        {
+            return;
+        }
+
+        foreach (var kv in _recentlyProcessedUtc)
+        {
+            if ((nowUtc - kv.Value) >= TimeSpan.FromSeconds(5))
+            {
+                _recentlyProcessedUtc.TryRemove(kv.Key, out _);
+            }
         }
     }
 
