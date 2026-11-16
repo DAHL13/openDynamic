@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Script de mediciÃ³n de rendimiento real en Release (ReadyToRun) para la auditorÃ­a v2.0.0 de openDynamic.

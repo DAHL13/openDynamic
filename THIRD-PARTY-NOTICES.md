@@ -25,10 +25,10 @@
 
 | Paquete NuGet | Versión | Licencia | Autor / Titular | Repositorio Oficial |
 |---|:---:|:---:|---|---|
-| **xunit** | `2.9.2` | Apache-2.0 | .NET Foundation and Contributors | [https://github.com/xunit/xunit](https://github.com/xunit/xunit) |
-| **xunit.runner.visualstudio** | `2.8.2` | Apache-2.0 | .NET Foundation and Contributors | [https://github.com/xunit/visualstudio.xunit](https://github.com/xunit/visualstudio.xunit) |
-| **Microsoft.NET.Test.Sdk** | `17.12.0` | MIT | Microsoft Corporation | [https://github.com/microsoft/vstest](https://github.com/microsoft/vstest) |
-| **coverlet.collector** | `6.0.2` | MIT | Tonerdo & Contributors | [https://github.com/coverlet-coverage/coverlet](https://github.com/coverlet-coverage/coverlet) |
+| **xunit** | `2.9.3` | Apache-2.0 | .NET Foundation and Contributors | [https://github.com/xunit/xunit](https://github.com/xunit/xunit) |
+| **xunit.runner.visualstudio** | `3.1.4` | Apache-2.0 | .NET Foundation and Contributors | [https://github.com/xunit/visualstudio.xunit](https://github.com/xunit/visualstudio.xunit) |
+| **Microsoft.NET.Test.Sdk** | `17.14.1` | MIT | Microsoft Corporation | [https://github.com/microsoft/vstest](https://github.com/microsoft/vstest) |
+| **coverlet.collector** | `6.0.4` | MIT | Tonerdo & Contributors | [https://github.com/coverlet-coverage/coverlet](https://github.com/coverlet-coverage/coverlet) |
 
 ---
 
