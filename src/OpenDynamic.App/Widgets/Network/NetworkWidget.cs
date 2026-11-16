@@ -21,8 +21,6 @@ public sealed class NetworkWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private NetworkState _state = NetworkState.Disconnected;
     private NetworkType _type = NetworkType.Other;
@@ -153,19 +151,11 @@ public sealed class NetworkWidget : IslandWidgetBase
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
             Log.Debug("NetworkWidget transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     public override UserControl? CreateCompactView() => new NetworkCompactView { DataContext = this };
@@ -178,8 +168,7 @@ public sealed class NetworkWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _networkService.NetworkAlertTriggered -= OnNetworkAlertTriggered;
         }
 

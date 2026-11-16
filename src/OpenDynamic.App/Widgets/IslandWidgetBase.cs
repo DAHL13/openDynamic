@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using OpenDynamic.App.Widgets.Messages;
@@ -20,6 +21,7 @@ public abstract class IslandWidgetBase : ObservableObject, IIslandWidget
     private IslandActivity? _currentActivity;
     private WidgetDisplayMode _displayMode = WidgetDisplayMode.Compact;
     private bool _isVisibleOnIsland;
+    private DispatcherTimer? _transientTimer;
     private bool _isDisposed;
 
     public abstract string Id { get; }
@@ -187,11 +189,75 @@ public abstract class IslandWidgetBase : ObservableObject, IIslandWidget
     {
     }
 
+    /// <summary>
+    /// Starts or resets this widget's transient expiration timer safely without race conditions.
+    /// </summary>
+    protected void ResetTransientTimer(TimeSpan duration, Action onExpired)
+    {
+        StartSafeOneShotTimer(() => _transientTimer, timer => _transientTimer = timer, duration, onExpired);
+    }
+
+    /// <summary>
+    /// Stops any active transient expiration timer on this widget.
+    /// </summary>
+    protected void StopTransientTimer()
+    {
+        StopSafeTimer(() => _transientTimer, timer => _transientTimer = timer);
+    }
+
+    /// <summary>
+    /// Starts or replaces a one-shot <see cref="DispatcherTimer"/> whose callback checks identity before firing.
+    /// </summary>
+    protected static void StartSafeOneShotTimer(
+        Func<DispatcherTimer?> getter,
+        Action<DispatcherTimer?> setter,
+        TimeSpan duration,
+        Action onTick)
+    {
+        getter()?.Stop();
+
+        TimeSpan safeDuration = duration > TimeSpan.Zero
+            ? duration
+            : TimeSpan.FromMilliseconds(1);
+
+        var timer = new DispatcherTimer
+        {
+            Interval = safeDuration
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (!ReferenceEquals(getter(), timer))
+            {
+                return;
+            }
+
+            setter(null);
+            onTick();
+        };
+        setter(timer);
+        timer.Start();
+    }
+
+    /// <summary>
+    /// Safely stops and clears a timer field managed by <see cref="StartSafeOneShotTimer"/>.
+    /// </summary>
+    protected static void StopSafeTimer(Func<DispatcherTimer?> getter, Action<DispatcherTimer?> setter)
+    {
+        var current = getter();
+        setter(null);
+        current?.Stop();
+    }
+
     protected virtual void Dispose(bool disposing)
     {
         if (!_isDisposed)
         {
             _isDisposed = true;
+            if (disposing)
+            {
+                StopTransientTimer();
+            }
             Changed = null;
         }
     }

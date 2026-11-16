@@ -24,7 +24,6 @@ public sealed class ClipboardWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
     private DispatcherTimer? _feedbackTimer;
     private bool _wasExpanded;
 
@@ -196,44 +195,32 @@ public sealed class ClipboardWidget : IslandWidgetBase
         if (item == null || string.IsNullOrEmpty(item.RawContent)) return;
 
         _clipboardService.CopyToClipboard(item.RawContent);
-
-        // Show non-focus-stealing feedback
-        FeedbackMessage = "Copiado de nuevo";
-        _feedbackTimer?.Stop();
-        _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
-        _feedbackTimer.Tick += (s, e) =>
-        {
-            _feedbackTimer.Stop();
-            _feedbackTimer = null;
-            FeedbackMessage = null;
-
-            // Gracefully collapse after confirming re-copy to the user
-            if (DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded)
-            {
-                WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
-            }
-        };
-        _feedbackTimer.Start();
+        ShowFeedback("Copiado de nuevo");
     }
 
     public void ClearAll()
     {
         _clipboardService.ClearHistory();
-        FeedbackMessage = "Historial borrado";
-        _feedbackTimer?.Stop();
-        _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
-        _feedbackTimer.Tick += (s, e) =>
-        {
-            _feedbackTimer.Stop();
-            _feedbackTimer = null;
-            FeedbackMessage = null;
+        ShowFeedback("Historial borrado");
+    }
 
-            if (DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded)
+    private void ShowFeedback(string message)
+    {
+        FeedbackMessage = message;
+        StartSafeOneShotTimer(
+            () => _feedbackTimer,
+            timer => _feedbackTimer = timer,
+            TimeSpan.FromMilliseconds(900),
+            () =>
             {
-                WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
-            }
-        };
-        _feedbackTimer.Start();
+                FeedbackMessage = null;
+
+                // Gracefully collapse after confirming action to the user
+                if (DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded)
+                {
+                    WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
+                }
+            });
     }
 
     public override void SetDisplayState(OpenDynamic.Core.Widgets.WidgetDisplayMode mode, bool isVisible)
@@ -244,8 +231,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
         if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded && isVisible)
         {
             // Immediately stop any transient timer and pause transient status while expanded
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             IsTransient = false;
             TransientDuration = null;
             _wasExpanded = true;
@@ -254,8 +240,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
         {
             _wasExpanded = false;
             FeedbackMessage = null;
-            _feedbackTimer?.Stop();
-            _feedbackTimer = null;
+            StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
             if (!IsTransient)
             {
                 Deactivate();
@@ -268,8 +253,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
         base.OnExpand();
 
         // 1. Immediately cancel the transient auto-close timer so the expanded view remains open indefinitely
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
 
         // 2. Pause transient status while expanded so PriorityResolver does not discard the widget
         IsTransient = false;
@@ -285,8 +269,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
         base.OnCollapse();
         _wasExpanded = false;
         FeedbackMessage = null;
-        _feedbackTimer?.Stop();
-        _feedbackTimer = null;
+        StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
 
         // Once collapsed from expanded view, complete the clipboard interaction cycle cleanly
         Deactivate();
@@ -294,16 +277,8 @@ public sealed class ClipboardWidget : IslandWidgetBase
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-
             // Defensive guard: never deactivate if the user is currently in Expanded mode or non-transient
             if (DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded || !IsTransient)
             {
@@ -313,8 +288,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
 
             Log.Debug("ClipboardWidget transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     public override UserControl? CreateCompactView() => new ClipboardCompactView { DataContext = this };
@@ -327,11 +301,8 @@ public sealed class ClipboardWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
-
-            _feedbackTimer?.Stop();
-            _feedbackTimer = null;
+            StopTransientTimer();
+            StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
 
             _clipboardService.ClipboardItemCaptured -= OnClipboardItemCaptured;
             _clipboardService.HistoryCleared -= OnHistoryCleared;

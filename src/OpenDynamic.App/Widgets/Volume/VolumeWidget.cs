@@ -22,8 +22,6 @@ public sealed class VolumeWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private float _volumeLevel;
     private int _percentage;
@@ -142,8 +140,8 @@ public sealed class VolumeWidget : IslandWidgetBase
                 return;
             }
 
-            // Trigger transient activation (2 seconds, Priority 80)
-            var duration = TimeSpan.FromSeconds(_settings.VolumeTransientDurationSeconds);
+            // Trigger transient activation (2 seconds default, Priority 80)
+            var duration = GetTransientDuration();
             Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
             ResetTransientTimer(duration);
 
@@ -160,10 +158,17 @@ public sealed class VolumeWidget : IslandWidgetBase
     {
         if (!enabled)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             Deactivate();
         }
+    }
+
+    private TimeSpan GetTransientDuration()
+    {
+        double seconds = _settings.VolumeTransientDurationSeconds > 0
+            ? _settings.VolumeTransientDurationSeconds
+            : 2.0;
+        return TimeSpan.FromSeconds(seconds);
     }
 
     /// <summary>
@@ -171,19 +176,11 @@ public sealed class VolumeWidget : IslandWidgetBase
     /// </summary>
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
             Log.Debug("VolumeWidget transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     /// <summary>
@@ -199,7 +196,7 @@ public sealed class VolumeWidget : IslandWidgetBase
             _volumeController.ChangeVolume(step);
 
             // Re-activate immediately to reset transient grace timer in Orchestrator
-            var duration = TimeSpan.FromSeconds(_settings.VolumeTransientDurationSeconds);
+            var duration = GetTransientDuration();
             Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
             ResetTransientTimer(duration);
         }
@@ -220,7 +217,7 @@ public sealed class VolumeWidget : IslandWidgetBase
         {
             _volumeController.SetVolume(Math.Clamp(newVolume, 0f, 1f));
 
-            var duration = TimeSpan.FromSeconds(_settings.VolumeTransientDurationSeconds);
+            var duration = GetTransientDuration();
             Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
             ResetTransientTimer(duration);
         }
@@ -235,7 +232,7 @@ public sealed class VolumeWidget : IslandWidgetBase
         try
         {
             _volumeController.ToggleMute();
-            var duration = TimeSpan.FromSeconds(_settings.VolumeTransientDurationSeconds);
+            var duration = GetTransientDuration();
             Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
             ResetTransientTimer(duration);
         }
@@ -255,8 +252,7 @@ public sealed class VolumeWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _volumeController.VolumeChanged -= OnVolumeChanged;
         }
 

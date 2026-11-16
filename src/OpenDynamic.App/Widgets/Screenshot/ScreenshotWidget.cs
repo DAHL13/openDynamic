@@ -34,7 +34,6 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
     private DispatcherTimer? _feedbackTimer;
 
     private ScreenshotEntry? _currentEntry;
@@ -561,8 +560,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         if (mode == WidgetDisplayMode.Expanded && isVisible)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             IsTransient = false;
             TransientDuration = null;
             _wasExpanded = true;
@@ -572,8 +570,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
             _wasExpanded = false;
             TrashConfirmationStep = 0;
             FeedbackMessage = null;
-            _feedbackTimer?.Stop();
-            _feedbackTimer = null;
+            StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
             _isPointerHovering = false;
             CurrentThumbnail = null;
 
@@ -592,8 +589,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     {
         base.OnExpand();
 
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
         IsTransient = false;
         TransientDuration = null;
         _wasExpanded = true;
@@ -637,8 +633,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         TrashConfirmationStep = 0;
         FeedbackMessage = null;
-        _feedbackTimer?.Stop();
-        _feedbackTimer = null;
+        StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
         _isPointerHovering = false;
 
         // Release in-memory thumbnail immediately when closing the notice
@@ -668,24 +663,15 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
     private void PauseTransientExpirationForHover()
     {
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
         IsTransient = false;
         TransientDuration = null;
     }
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-
             if (DisplayMode == WidgetDisplayMode.Expanded || _isPointerHovering || !IsTransient)
             {
                 return;
@@ -693,27 +679,25 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
             CurrentThumbnail = null;
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     private void ShowFeedback(string message, bool collapseOnFinish)
     {
         FeedbackMessage = message;
-        _feedbackTimer?.Stop();
-        _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1100) };
-        _feedbackTimer.Tick += (s, e) =>
-        {
-            _feedbackTimer.Stop();
-            _feedbackTimer = null;
-            FeedbackMessage = null;
-
-            if (collapseOnFinish && DisplayMode == WidgetDisplayMode.Expanded)
+        StartSafeOneShotTimer(
+            () => _feedbackTimer,
+            timer => _feedbackTimer = timer,
+            TimeSpan.FromMilliseconds(1100),
+            () =>
             {
-                WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
-            }
-        };
-        _feedbackTimer.Start();
+                FeedbackMessage = null;
+
+                if (collapseOnFinish && DisplayMode == WidgetDisplayMode.Expanded)
+                {
+                    WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
+                }
+            });
     }
 
     public override UserControl? CreateCompactView() => new ScreenshotCompactView { DataContext = this };
@@ -726,11 +710,8 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
-
-            _feedbackTimer?.Stop();
-            _feedbackTimer = null;
+            StopTransientTimer();
+            StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
 
             CurrentThumbnail = null;
 

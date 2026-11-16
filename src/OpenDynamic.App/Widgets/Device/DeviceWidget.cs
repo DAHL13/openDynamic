@@ -21,8 +21,6 @@ public sealed class DeviceWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private DeviceEventType _eventType = DeviceEventType.Connected;
     private DeviceCategory _category = DeviceCategory.Other;
@@ -161,19 +159,11 @@ public sealed class DeviceWidget : IslandWidgetBase
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
             Log.Debug("DeviceWidget transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     public override UserControl? CreateCompactView() => new DeviceCompactView { DataContext = this };
@@ -186,8 +176,7 @@ public sealed class DeviceWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _deviceService.DeviceAlertTriggered -= OnDeviceAlertTriggered;
         }
 

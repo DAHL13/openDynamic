@@ -526,18 +526,24 @@ public sealed class IslandOrchestrator : IDisposable
                 return;
             }
 
-            _transientTimer = new DispatcherTimer
+            var timer = new DispatcherTimer
             {
                 Interval = delay
             };
-            _transientTimer.Tick += (s, e) =>
+            timer.Tick += (_, _) =>
             {
-                _transientTimer.Stop();
+                timer.Stop();
+                if (!ReferenceEquals(_transientTimer, timer))
+                {
+                    return;
+                }
+
                 _transientTimer = null;
                 Log.Debug("Transient activity lifespan expired. Re-evaluating priorities.");
                 UpdateOrchestration();
             };
-            _transientTimer.Start();
+            _transientTimer = timer;
+            timer.Start();
         }
 
         // Render views with fault isolation and view reuse to eliminate flickering

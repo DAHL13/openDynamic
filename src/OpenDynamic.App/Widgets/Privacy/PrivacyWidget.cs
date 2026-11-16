@@ -22,8 +22,6 @@ public sealed class PrivacyWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private PrivacyResourceType _lastResource = PrivacyResourceType.Microphone;
     private PrivacyAccessEventKind _lastEventKind = PrivacyAccessEventKind.Started;
@@ -194,19 +192,11 @@ public sealed class PrivacyWidget : IslandWidgetBase
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
             Log.Debug("PrivacyWidget transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     public override UserControl? CreateCompactView() => new PrivacyCompactView { DataContext = this };
@@ -219,8 +209,7 @@ public sealed class PrivacyWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _monitor.AccessAlertTriggered -= OnAccessAlertTriggered;
             _monitor.StateChanged -= OnMonitorStateChanged;
         }
