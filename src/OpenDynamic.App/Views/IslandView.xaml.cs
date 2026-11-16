@@ -339,7 +339,7 @@ public partial class IslandView : UserControl
         {
             From = SatelliteBorder.Opacity,
             To = 0.0,
-            Duration = TimeSpan.FromMilliseconds(180),
+            Duration = TimeSpan.FromMilliseconds(_currentMotionProfile.CrossFadeOutDurationMs),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
 
@@ -391,6 +391,7 @@ public partial class IslandView : UserControl
     }
 
     private readonly Dictionary<ContentControl, int> _transitionVersions = new();
+    private readonly Dictionary<ContentControl, UserControl?> _transitionTargets = new();
 
     /// <summary>
     /// Smoothly swaps content on a ContentControl using opacity cross-fade according to the active motion profile.
@@ -398,13 +399,18 @@ public partial class IslandView : UserControl
     /// </summary>
     private void TransitionContent(ContentControl container, UserControl? newContent)
     {
-        if (ReferenceEquals(container.Content, newContent))
+        bool alreadyTargeted = _transitionTargets.TryGetValue(container, out var pendingTarget)
+            ? ReferenceEquals(pendingTarget, newContent)
+            : ReferenceEquals(container.Content, newContent);
+
+        if (alreadyTargeted)
         {
             return;
         }
 
         int version = _transitionVersions.TryGetValue(container, out int currentVersion) ? currentVersion + 1 : 1;
         _transitionVersions[container] = version;
+        _transitionTargets[container] = newContent;
 
         int outMs = _currentMotionProfile.CrossFadeOutDurationMs;
         int inMs = _currentMotionProfile.CrossFadeInDurationMs;
@@ -417,29 +423,38 @@ public partial class IslandView : UserControl
             return;
         }
 
+        // Switching back to content that is still present (e.g., mid-fade-out): cancel fade-out and restore opacity
+        if (ReferenceEquals(container.Content, newContent))
+        {
+            FadeInContent(container, container.Opacity, version, inMs);
+            return;
+        }
+
         if (container.Content == null)
         {
-            // First time presenting: fade in directly
             container.Content = newContent;
             if (newContent != null)
             {
-                var fadeIn = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(inMs));
-                fadeIn.Completed += (_, _) =>
-                {
-                    if (_transitionVersions.TryGetValue(container, out int activeVersion) && activeVersion == version)
-                    {
-                        container.BeginAnimation(OpacityProperty, null);
-                        container.Opacity = 1.0;
-                    }
-                };
-                container.BeginAnimation(OpacityProperty, fadeIn);
+                FadeInContent(container, 0.0, version, inMs);
+            }
+            else
+            {
+                container.BeginAnimation(OpacityProperty, null);
+                container.Opacity = 1.0;
             }
             return;
         }
 
         if (newContent == null)
         {
-            // Fading out
+            if (outMs <= 0)
+            {
+                container.BeginAnimation(OpacityProperty, null);
+                container.Content = null;
+                container.Opacity = 1.0;
+                return;
+            }
+
             var fadeOut = new DoubleAnimation(container.Opacity, 0.0, TimeSpan.FromMilliseconds(outMs));
             fadeOut.Completed += (_, _) =>
             {
@@ -454,7 +469,13 @@ public partial class IslandView : UserControl
             return;
         }
 
-        // Fade out current, swap, and fade in new
+        if (outMs <= 0)
+        {
+            container.Content = newContent;
+            FadeInContent(container, 0.0, version, inMs);
+            return;
+        }
+
         var crossFadeOut = new DoubleAnimation(container.Opacity, 0.0, TimeSpan.FromMilliseconds(outMs));
         crossFadeOut.Completed += (_, _) =>
         {
@@ -464,18 +485,30 @@ public partial class IslandView : UserControl
             }
 
             container.Content = newContent;
-            var crossFadeIn = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(inMs));
-            crossFadeIn.Completed += (_, _) =>
-            {
-                if (_transitionVersions.TryGetValue(container, out int inVersion) && inVersion == version)
-                {
-                    container.BeginAnimation(OpacityProperty, null);
-                    container.Opacity = 1.0;
-                }
-            };
-            container.BeginAnimation(OpacityProperty, crossFadeIn);
+            FadeInContent(container, 0.0, version, inMs);
         };
         container.BeginAnimation(OpacityProperty, crossFadeOut);
+    }
+
+    private void FadeInContent(ContentControl container, double fromOpacity, int version, int inMs)
+    {
+        if (inMs <= 0)
+        {
+            container.BeginAnimation(OpacityProperty, null);
+            container.Opacity = 1.0;
+            return;
+        }
+
+        var fadeIn = new DoubleAnimation(fromOpacity, 1.0, TimeSpan.FromMilliseconds(inMs));
+        fadeIn.Completed += (_, _) =>
+        {
+            if (_transitionVersions.TryGetValue(container, out int inVersion) && inVersion == version)
+            {
+                container.BeginAnimation(OpacityProperty, null);
+                container.Opacity = 1.0;
+            }
+        };
+        container.BeginAnimation(OpacityProperty, fadeIn);
     }
 
     private Color? _currentAccentColor;
