@@ -931,7 +931,9 @@ public partial class IslandWindow : Window
                 _hoverLeaveTimer.Stop();
             }
 
-            if (!_orchestrator.IsHovering && !_hoverEnterTimer.IsEnabled)
+            if (_orchestrator.StateMachine.CurrentState != IslandState.Expanded &&
+                !_orchestrator.IsHovering &&
+                !_hoverEnterTimer.IsEnabled)
             {
                 Log.Debug("[Hover] Enter Timer Started");
                 _hoverEnterTimer.Start();
@@ -1040,9 +1042,19 @@ public partial class IslandWindow : Window
             _hoverEnterTimer.Stop();
             _hoverLeaveTimer.Stop();
 
-            if (_orchestrator.ActivePrimaryWidget?.IsTransient == true ||
-                _orchestrator.ActivePrimaryWidget is Widgets.EnergySaver.EnergySaverWidget ||
-                _orchestrator.ActivePrimaryWidget is Widgets.Battery.BatteryWidget)
+            if (_orchestrator.StateMachine.CurrentState == IslandState.Expanded &&
+                IsInteractiveChildSource(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
+            var activePrimary = _orchestrator.ActivePrimaryWidget;
+            if (activePrimary?.IsTransient == true ||
+                (activePrimary is Widgets.IslandWidgetBase widgetBase && widgetBase.HasPausedTransientExpansion) ||
+                activePrimary is Widgets.EnergySaver.EnergySaverWidget ||
+                activePrimary is Widgets.Battery.BatteryWidget ||
+                activePrimary is Widgets.Clipboard.ClipboardWidget ||
+                activePrimary is Widgets.Screenshot.ScreenshotWidget)
             {
                 Log.Information("Transient alert capsule clicked. Expanding and keeping deployed until exit.");
                 _orchestrator.RequestExpand();
@@ -1150,6 +1162,30 @@ public partial class IslandWindow : Window
     private bool IsInteractionDragOrCaptureActive() =>
         _orchestrator.ActivePrimaryWidget is Widgets.Screenshot.ScreenshotWidget { IsFileDragInProgress: true } ||
         Mouse.Captured != null;
+
+    private static bool IsInteractiveChildSource(DependencyObject? source)
+    {
+        var current = source;
+        while (current != null)
+        {
+            if (current is System.Windows.Controls.Primitives.ButtonBase
+                or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.Primitives.RangeBase
+                or System.Windows.Controls.Primitives.ScrollBar
+                or System.Windows.Controls.Primitives.Thumb
+                or System.Windows.Controls.Primitives.Selector
+                or System.Windows.Controls.ScrollViewer)
+            {
+                return true;
+            }
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return false;
+    }
 
     private void OnHoverLeaveTimerTick(object? sender, EventArgs e)
     {

@@ -186,6 +186,8 @@ public abstract class IslandWidgetBase : ObservableObject, IIslandWidget
     protected bool IsExpandedTransientPaused =>
         DisplayMode == WidgetDisplayMode.Expanded || _wasExpandedTransient;
 
+    internal bool HasPausedTransientExpansion => _wasExpandedTransient;
+
     public virtual void OnExpand()
     {
     }
@@ -200,9 +202,9 @@ public abstract class IslandWidgetBase : ObservableObject, IIslandWidget
     protected void PauseTransientTimerOnExpand()
     {
         StopTransientTimer();
+        _wasExpandedTransient = true;
         IsTransient = false;
         TransientDuration = null;
-        _wasExpandedTransient = true;
     }
 
     /// <summary>

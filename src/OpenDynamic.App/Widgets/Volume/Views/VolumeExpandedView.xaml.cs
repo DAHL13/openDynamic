@@ -33,6 +33,13 @@ public partial class VolumeExpandedView : UserControl
         }
     }
 
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        // Keep internal background clicks inside VolumeExpandedView from collapsing the transient alert.
+        e.Handled = true;
+    }
+
     private void OnVolumeSliderMouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         // Prevent the outer IslandWindow MouseLeftButtonUp handler from collapsing the widget after slider interaction.

@@ -278,7 +278,7 @@
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
-                                <DataTrigger Binding="{DynamicResource {x:Static SystemParameters.HighContrastKey}}" Value="True">
+                                <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
                                     <Setter TargetName="circleBorder" Property="Background" Value="{DynamicResource AppAccentBrush}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsPlaying}" Value="True">
