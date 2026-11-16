@@ -35,8 +35,18 @@
                       Width="11"
                       Height="11"
                       HorizontalAlignment="Center"
-                      VerticalAlignment="Center"
-                      Visibility="{Binding HasThumbnail, Converter={x:Null}}" />
+                      VerticalAlignment="Center">
+                    <Path.Style>
+                        <Style TargetType="Path">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Path.Style>
+                </Path>
 
                 <!-- Frozen High Quality Album Cover -->
                 <Image Source="{Binding Thumbnail}"

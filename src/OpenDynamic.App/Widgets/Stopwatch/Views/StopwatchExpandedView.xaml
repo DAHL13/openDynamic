@@ -63,6 +63,7 @@
                 <Button Content="Vuelta"
                         Command="{Binding LapCommand}"
                         IsEnabled="{Binding IsRunning}"
+                        Focusable="False"
                         Padding="12,5"
                         FontSize="11"
                         FontWeight="SemiBold"
@@ -75,6 +76,7 @@
 
                 <!-- Play / Pause / Resume Button -->
                 <Button Command="{Binding TogglePlayPauseCommand}"
+                        Focusable="False"
                         Padding="14,5"
                         FontSize="11"
                         FontWeight="Bold"
@@ -99,6 +101,7 @@
                 <!-- Reset Button -->
                 <Button Content="Reiniciar"
                         Command="{Binding ResetCommand}"
+                        Focusable="False"
                         Padding="12,5"
                         FontSize="11"
                         FontWeight="SemiBold"

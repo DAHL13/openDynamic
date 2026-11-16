@@ -5,10 +5,10 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
              Width="330"
-             Height="220"
+             Height="185"
              Background="Transparent">
     <!-- Balanced vertical margins with clearance from the notch capsule curvature -->
-    <Grid Margin="16,8,16,12">
+    <Grid Margin="16,6,16,8">
         <Grid.RowDefinitions>
             <!-- Mode Selector Segmented Bar -->
             <RowDefinition Height="Auto" />
@@ -29,41 +29,74 @@
             <StackPanel Orientation="Horizontal">
                 <Button Content="Normal"
                         Command="{Binding SwitchToStandardCommand}"
+                        Focusable="False"
                         Padding="8,2"
                         FontSize="9"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="{DynamicResource AppControlBackgroundBrush}"
                         BorderThickness="0"
                         Cursor="Hand"
-                        AutomationProperties.Name="Modo temporizador normal" />
+                        AutomationProperties.Name="Modo temporizador normal">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStandardMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AppControlBackgroundBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <Button Content="Pomodoro (25m)"
                         Command="{Binding SwitchToPomodoroWorkCommand}"
+                        Focusable="False"
                         Padding="8,2"
                         FontSize="9"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="Transparent"
                         BorderThickness="0"
                         Cursor="Hand"
-                        AutomationProperties.Name="Modo Pomodoro trabajo 25 minutos" />
+                        AutomationProperties.Name="Modo Pomodoro trabajo 25 minutos">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPomodoroWorkMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AppControlBackgroundBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <Button Content="Descanso (5m)"
                         Command="{Binding SwitchToPomodoroBreakCommand}"
+                        Focusable="False"
                         Padding="8,2"
                         FontSize="9"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        Background="Transparent"
                         BorderThickness="0"
                         Cursor="Hand"
-                        AutomationProperties.Name="Modo Pomodoro descanso 5 minutos" />
+                        AutomationProperties.Name="Modo Pomodoro descanso 5 minutos">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPomodoroBreakMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AppControlBackgroundBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
             </StackPanel>
         </Border>
 
         <!-- Big Countdown Clock -->
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,0,0,2">
             <TextBlock Text="{Binding FormattedTime}"
-                       FontSize="30"
+                       FontSize="28"
                        FontWeight="Bold"
                        Foreground="{DynamicResource AppTextPrimaryBrush}"
                        HorizontalAlignment="Center"
@@ -78,8 +111,8 @@
         </StackPanel>
 
         <!-- Progress Bar -->
-        <Border Grid.Row="2" Height="3" Background="{DynamicResource AppControlBackgroundBrush}" CornerRadius="1.5" Margin="10,0,10,6">
-            <ProgressBar Value="{Binding ProgressPercent}"
+        <Border Grid.Row="2" Height="3" Background="{DynamicResource AppControlBackgroundBrush}" CornerRadius="1.5" Margin="10,0,10,5">
+            <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}"
                          Minimum="0"
                          Maximum="100"
                          Height="3"
@@ -101,6 +134,7 @@
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="+1m"
                         Command="{Binding AddOneMinuteCommand}"
+                        Focusable="False"
                         Padding="6,2"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -112,6 +146,7 @@
                         AutomationProperties.Name="Añadir un minuto al temporizador activo" />
                 <Button Content="+5m"
                         Command="{Binding AddFiveMinutesCommand}"
+                        Focusable="False"
                         Padding="6,2"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -125,6 +160,7 @@
             <!-- Play/Pause Button -->
             <Button Grid.Column="1"
                     Command="{Binding TogglePlayPauseCommand}"
+                    Focusable="False"
                     Width="32"
                     Height="32"
                     Background="{DynamicResource AppControlBackgroundBrush}"
@@ -149,6 +185,7 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Content="Reiniciar"
                         Command="{Binding ResetCommand}"
+                        Focusable="False"
                         Padding="7,2"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -161,7 +198,7 @@
         </Grid>
 
         <!-- Presets Row (1, 5, 10, 15 min) -->
-        <Border Grid.Row="4" Margin="0,2,0,4" Padding="0,2" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0">
+        <Border Grid.Row="4" Margin="0,1,0,3" Padding="0,2" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="Preajustes:"
                            FontSize="9"
@@ -170,6 +207,7 @@
                            Margin="0,0,6,0" />
                 <Button Content="1 min"
                         Command="{Binding PresetOneMinuteCommand}"
+                        Focusable="False"
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -181,6 +219,7 @@
                         AutomationProperties.Name="Preajuste un minuto" />
                 <Button Content="5 min"
                         Command="{Binding PresetFiveMinutesCommand}"
+                        Focusable="False"
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -192,6 +231,7 @@
                         AutomationProperties.Name="Preajuste cinco minutos" />
                 <Button Content="10 min"
                         Command="{Binding PresetTenMinutesCommand}"
+                        Focusable="False"
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -203,6 +243,7 @@
                         AutomationProperties.Name="Preajuste diez minutos" />
                 <Button Content="15 min"
                         Command="{Binding PresetFifteenMinutesCommand}"
+                        Focusable="False"
                         Padding="6,1"
                         FontSize="9"
                         FontWeight="SemiBold"
@@ -253,6 +294,7 @@
                                 <!-- Individual Play/Pause Button -->
                                 <Button Grid.Column="2"
                                         Command="{Binding TogglePlayPauseCommand}"
+                                        Focusable="False"
                                         Width="18"
                                         Height="18"
                                         Background="{DynamicResource AppControlBackgroundBrush}"
@@ -270,6 +312,7 @@
                                 <!-- Individual Delete Button -->
                                 <Button Grid.Column="3"
                                         Command="{Binding DeleteCommand}"
+                                        Focusable="False"
                                         Width="18"
                                         Height="18"
                                         Background="{DynamicResource AppControlBackgroundBrush}"

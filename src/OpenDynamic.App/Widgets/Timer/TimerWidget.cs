@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using OpenDynamic.App.Services;
@@ -19,8 +20,13 @@ namespace OpenDynamic.App.Widgets.Timer;
 /// <summary>
 /// Display item wrapper representing an individual timer in the expanded view list.
 /// </summary>
-public sealed class TimerDisplayItem
+public sealed class TimerDisplayItem : ObservableObject
 {
+    private static readonly SolidColorBrush RunningBrush = CreateFrozenBrush(0xFF, 0x9F, 0x0A);
+    private static readonly SolidColorBrush CompletedBrush = CreateFrozenBrush(0xFF, 0x45, 0x3A);
+    private static readonly SolidColorBrush PausedBrush = CreateFrozenBrush(0x8E, 0x8E, 0x93);
+    private static readonly SolidColorBrush ReadyBrush = CreateFrozenBrush(0x63, 0x63, 0x66);
+
     private readonly TimerController _controller;
     private readonly Action _onChanged;
     private readonly Action<string> _onDelete;
@@ -42,10 +48,10 @@ public sealed class TimerDisplayItem
 
     public SolidColorBrush StatusBrush => _controller.State switch
     {
-        TimerState.Running => new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)),
-        TimerState.Completed => new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A)),
-        TimerState.Paused => new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)),
-        _ => new SolidColorBrush(Color.FromRgb(0x63, 0x63, 0x66))
+        TimerState.Running => RunningBrush,
+        TimerState.Completed => CompletedBrush,
+        TimerState.Paused => PausedBrush,
+        _ => ReadyBrush
     };
 
     public string PlayPauseIconData => _controller.State == TimerState.Running
@@ -79,6 +85,25 @@ public sealed class TimerDisplayItem
         });
 
         DeleteCommand = new RelayCommand(() => _onDelete(_controller.Id));
+    }
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(FormattedTime));
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(IsPaused));
+        OnPropertyChanged(nameof(IsCompleted));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(StatusBrush));
+        OnPropertyChanged(nameof(PlayPauseIconData));
+    }
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
     }
 }
 
@@ -128,6 +153,12 @@ public sealed class TimerWidget : IslandWidgetBase
     };
 
     public bool HasModeBadge => PrimaryController.Mode is TimerMode.PomodoroWork or TimerMode.PomodoroBreak;
+
+    public bool IsStandardMode => PrimaryController.Mode == TimerMode.Standard;
+
+    public bool IsPomodoroWorkMode => PrimaryController.Mode == TimerMode.PomodoroWork;
+
+    public bool IsPomodoroBreakMode => PrimaryController.Mode == TimerMode.PomodoroBreak;
 
     public Visibility AlertBadgeVisibility => _isCompletedAlert ? Visibility.Visible : Visibility.Collapsed;
 
@@ -625,6 +656,9 @@ public sealed class TimerWidget : IslandWidgetBase
         OnPropertyChanged(nameof(ModeDescription));
         OnPropertyChanged(nameof(ModeBadgeText));
         OnPropertyChanged(nameof(HasModeBadge));
+        OnPropertyChanged(nameof(IsStandardMode));
+        OnPropertyChanged(nameof(IsPomodoroWorkMode));
+        OnPropertyChanged(nameof(IsPomodoroBreakMode));
         OnPropertyChanged(nameof(AlertBadgeVisibility));
         OnPropertyChanged(nameof(AlertTitle));
         OnPropertyChanged(nameof(AlertSubtitle));
@@ -635,7 +669,7 @@ public sealed class TimerWidget : IslandWidgetBase
         // Refresh individual items
         foreach (var item in DisplayTimers)
         {
-            // Triggers property changed for display items
+            item.Refresh();
         }
 
         if (IsActive && !_isCompletedAlert)
