@@ -26,6 +26,7 @@ public sealed class HardwareService : IHardwareMonitor, IDisposable
     // Optional GPU performance counters (only created if EnableGpuMonitoring is explicitly set to true)
     private PerformanceCounter[]? _gpuCounters;
     private bool _gpuInitializationAttempted;
+    private DateTime _lastGpuRefreshUtc = DateTime.MinValue;
 
     public HardwareSnapshot CurrentSnapshot
     {
@@ -178,16 +179,27 @@ public sealed class HardwareService : IHardwareMonitor, IDisposable
             }
 
             double sum = 0.0;
+            int staleCounterCount = 0;
             foreach (var counter in _gpuCounters)
             {
                 try
                 {
                     sum += counter.NextValue();
                 }
+                catch (InvalidOperationException)
+                {
+                    // Process-specific GPU engine instance exited
+                    staleCounterCount++;
+                }
                 catch
                 {
-                    // Ignore single counter read failure
+                    // Ignore transient read failure
                 }
+            }
+
+            if (staleCounterCount > 0 && (DateTime.UtcNow - _lastGpuRefreshUtc) >= TimeSpan.FromSeconds(30))
+            {
+                ReleaseGpuCounters_NoLock();
             }
 
             return Math.Clamp(sum, 0.0, 100.0);
@@ -201,8 +213,11 @@ public sealed class HardwareService : IHardwareMonitor, IDisposable
 
     private void InitializeGpuCounters_NoLock()
     {
+        var counters = new List<PerformanceCounter>();
         try
         {
+            _lastGpuRefreshUtc = DateTime.UtcNow;
+
             if (!PerformanceCounterCategory.Exists("GPU Engine"))
             {
                 Log.Debug("PerformanceCounterCategory 'GPU Engine' does not exist on this machine.");
@@ -211,14 +226,20 @@ public sealed class HardwareService : IHardwareMonitor, IDisposable
 
             var category = new PerformanceCounterCategory("GPU Engine");
             var instanceNames = category.GetInstanceNames();
-            var counters = new List<PerformanceCounter>();
 
             foreach (var name in instanceNames)
             {
                 // Filter 3D engine counters for representative GPU load
                 if (name.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
                 {
-                    counters.Add(new PerformanceCounter("GPU Engine", "Utilization Percentage", name, true));
+                    try
+                    {
+                        counters.Add(new PerformanceCounter("GPU Engine", "Utilization Percentage", name, true));
+                    }
+                    catch
+                    {
+                        // Process exited between enumeration and counter creation
+                    }
                 }
             }
 
@@ -227,6 +248,10 @@ public sealed class HardwareService : IHardwareMonitor, IDisposable
         }
         catch (Exception ex)
         {
+            foreach (var c in counters)
+            {
+                try { c.Dispose(); } catch { }
+            }
             Log.Warning(ex, "Failed to initialize GPU performance counters. GPU monitoring will be unavailable.");
             _gpuCounters = null;
         }

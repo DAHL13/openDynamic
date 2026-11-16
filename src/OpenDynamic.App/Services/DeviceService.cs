@@ -33,6 +33,7 @@ public sealed class DeviceService : IDisposable
     private bool _isDisposed;
     private bool _isBluetoothEnumerationCompleted;
     private bool _isAudioEnumerationCompleted;
+    private CancellationTokenSource? _enumerationFallbackCts;
 
     // Cache of known Bluetooth device details by ID to track transitions and report readable names on removal
     private readonly Dictionary<string, CachedBluetoothDevice> _bluetoothDeviceCache = new(StringComparer.OrdinalIgnoreCase);
@@ -422,7 +423,9 @@ public sealed class DeviceService : IDisposable
                     new[]
                     {
                         "System.Devices.Aep.IsConnected",
-                        "System.Devices.Aep.Category"
+                        "System.Devices.Aep.Category",
+                        "System.Devices.Aep.Bluetooth.Cod.MajorDeviceClass",
+                        "System.Devices.BatteryLevel"
                     },
                     DeviceInformationKind.AssociationEndpoint);
             }
@@ -444,16 +447,30 @@ public sealed class DeviceService : IDisposable
             Log.Information("WinRT Bluetooth DeviceWatcher started for Bluetooth AEP (ProtocolId: {{e0cbf06c-cdb8-4d60-bb43-dd344be4706f}}). Status: {Status}", _bluetoothWatcher.Status);
 
             // Safety fallback timer to complete enumeration baseline even if Bluetooth/Audio enumeration delays or is unavailable
-            _ = Task.Delay(5000).ContinueWith(_ =>
+            _enumerationFallbackCts?.Cancel();
+            _enumerationFallbackCts?.Dispose();
+            var fallbackCts = new CancellationTokenSource();
+            _enumerationFallbackCts = fallbackCts;
+            var fallbackToken = fallbackCts.Token;
+
+            _ = Task.Delay(5000, fallbackToken).ContinueWith(_ =>
             {
-                if (!_policy.IsEnumerationCompleted)
+                lock (_syncLock)
                 {
-                    Log.Information("DeviceService fallback timer elapsed: completing initial enumeration baseline.");
-                    _isBluetoothEnumerationCompleted = true;
-                    _isAudioEnumerationCompleted = true;
-                    _policy.NotifyEnumerationCompleted();
+                    if (_isDisposed || fallbackToken.IsCancellationRequested || !_isListening)
+                    {
+                        return;
+                    }
+
+                    if (!_policy.IsEnumerationCompleted)
+                    {
+                        Log.Information("DeviceService fallback timer elapsed: completing initial enumeration baseline.");
+                        _isBluetoothEnumerationCompleted = true;
+                        _isAudioEnumerationCompleted = true;
+                        _policy.NotifyEnumerationCompleted();
+                    }
                 }
-            }, TaskScheduler.Default);
+            }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
         }
         catch (Exception ex)
         {
@@ -465,6 +482,20 @@ public sealed class DeviceService : IDisposable
 
     private void StopBluetoothWatcher()
     {
+        if (_enumerationFallbackCts != null)
+        {
+            try
+            {
+                _enumerationFallbackCts.Cancel();
+                _enumerationFallbackCts.Dispose();
+            }
+            catch
+            {
+                // Ignore cancellation/disposal errors
+            }
+            _enumerationFallbackCts = null;
+        }
+
         if (_bluetoothWatcher != null)
         {
             try
