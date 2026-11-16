@@ -22,7 +22,7 @@ graph TD
             Orch[IslandOrchestrator]
         end
 
-        subgraph WidgetsApp["12 Widgets Reactivos del Sistema"]
+        subgraph WidgetsApp["13 Widgets Reactivos del Sistema"]
             MW[MediaWidget]
             VW[VolumeWidget]
             BW[BatteryWidget]
@@ -47,7 +47,8 @@ graph TD
             NS[NetworkService & DeviceService]
             CS[ClipboardService - WM_CLIPBOARDUPDATE]
             HS[HardwareService - Async PDH / Win32]
-            HKS[HotkeyService & FullscreenWatcher]
+            HKS[HotkeyService]
+            FSW[FullscreenWatcher]
             AS[AutostartService - Registry HKCU]
         end
 
@@ -136,7 +137,7 @@ sequenceDiagram
     opt Usuario pasa cursor sobre el Notch (Hover)
         V->>O: HoverEnter (250ms delay)
         O->>FSM: RequestTransition(Expanded)
-        FSM->>A: Expandir a 400x160 DIP
+        FSM->>A: Expandir (400x185 DIP base o tamaño específico del widget)
     end
 
     opt Usuario retira cursor (Hover Leave)
@@ -146,16 +147,27 @@ sequenceDiagram
     end
 ```
 
-### Tabla de Prioridades de Actividades:
+### Tabla de Prioridades de Actividades (`ActivityPriority`):
 
-| Prioridad | Widget | Tipo de Actividad | Comportamiento |
+| Prioridad (`ActivityPriority`) | Widget | Tipo de Actividad | Comportamiento |
 |---|---|---|---|
-| **5 (Máxima)** | `HardwareWidget` | Estado de Hardware (CPU/RAM) | Si el usuario lo activa en Ajustes, toma el foco principal mientras esté activo. |
-| **4** | `VolumeWidget` | Control de Volumen | Transitorio (2.5 segundos tras último cambio de volumen por rueda o teclas multimedia). |
-| **4** | `BatteryWidget` | Alerta de Batería Crítica / Conexión | Transitorio (5 segundos al conectar/desconectar o caer a < 20%). |
-| **3** | `TimerWidget` | Temporizador en Cuenta Regresiva | Continuo mientras corre el temporizador; entra en alarma palpitante al expirar. |
-| **2** | `MusicWidget` | Reproducción Multimedia (GSMTC) | Continuo mientras el estado sea `Playing`. Se retira si se pausa por más de 10s. |
-| **1 (Mínima)** | `DemoWidget` / Extensiones | Actividades informativas secundarias | Visible si ninguna actividad de mayor prioridad la opaca. |
+| **500** (`Critical`) / **200** (`TransientNotice`) | Reservado | Avisos críticos del sistema | Niveles reservados en `ActivityPriority` para notificaciones críticas. |
+| **100** (`TimerAlert`) | `TimerWidget` | Alarma de temporizador expirado | Sube de `50` a `100` al finalizar la cuenta regresiva; muestra alarma visual hasta descartar/reiniciar. |
+| **90** (`Battery`) | `BatteryWidget` | Batería baja/crítica o cambio de cargador | Transitorio (5 s al cambiar estado o umbral de batería). |
+| **88** (`EnergySaver`) | `EnergySaverWidget` | Activación de Ahorro de Energía | Transitorio al conmutar el perfil de ahorro de energía Windows. |
+| **85** (`Privacy`) | `PrivacyWidget` | Acceso activo a Micrófono / Cámara | Alerta ante acceso de procesos a micrófono/cámara (con lista de exclusión). |
+| **80** (`Volume`) | `VolumeWidget` | Control de Volumen WASAPI | Transitorio (2.5 s tras cambio de volumen por rueda o teclas multimedia). |
+| **75** (`Screenshot`) | `ScreenshotWidget` | Nueva captura detectada | Transitorio con previsualización, copiar, revelar en Explorador y arrastre de archivo. |
+| **65** (`Network`) | `NetworkWidget` | Cambios de conectividad Wi‑Fi/Ethernet | Transitorio con debounce y supresión tras reanudación de suspensión. |
+| **60** (`Device`) | `DeviceWidget` | Conexión/desconexión Bluetooth o USB | Transitorio con coalescencia de eventos y nivel de batería BT cuando aplica. |
+| **55** (`Clipboard`) | `ClipboardWidget` | Historial reciente de Portapapeles | Transitorio / expandible para texto, imágenes y archivos copiados. |
+| **50** (`Timer`) | `TimerWidget` | Temporizador en cuenta regresiva | Continuo mientras corre el temporizador en compacto/split/expandido. |
+| **45** (`Stopwatch`) | `StopwatchWidget` | Cronómetro | Continuo mientras el cronómetro está activo o pausado visible. |
+| **30** (`Media`) | `MediaWidget` | Reproducción Multimedia (GSMTC) + WASAPI | Continuo mientras hay reproducción activa; ofrece controles, carátula, color dinámico y espectro. |
+| **10** (`Hardware`) | `HardwareWidget` | Monitor de CPU / RAM / GPU | Continuo opt-in si el usuario habilita la monitorización en Ajustes. |
+| **5** (`AmbientClock`) | `AmbientClockWidget` | Reloj Ambiental / Fecha | Opcional de mínima prioridad cuando no hay otra actividad activa. |
+
+*(En compilaciones `DEBUG`, `DemoWidgetA` (prioridad 70) y `DemoWidgetB` (prioridad 50) están disponibles exclusivamente en `IslandDebugWindow`.)*
 
 ---
 
@@ -199,7 +211,7 @@ stateDiagram-v2
     end note
 
     note right of Expanded
-        400x160 DIP, Opacidad 1.0
+        400x185 DIP (por defecto), Opacidad 1.0
         Esquinas inf.: 16 DIP
         Controles interactivos completos.
     end note
@@ -212,8 +224,8 @@ stateDiagram-v2
 Esta guía describe el procedimiento exacto y paso a paso para que cualquier desarrollador externo implemente un nuevo widget (por ejemplo, `WeatherWidget`) e integrarlo en openDynamic sin modificar el núcleo de animación.
 
 ### Paso 1: Definir el Alcance y el Tipo de Actividad
-Determina el propósito del widget, si su actividad es continua o transitoria, y su nivel de prioridad en `ActivityType`.
-- **Ejemplo:** Widget de Clima (`WeatherWidget`). Muestra temperatura y condición en modo compacto, pronóstico extendido en modo expandido. Prioridad informativa (nivel 1 o 2).
+Determina el propósito del widget, si su actividad es continua o transitoria, y su constante de prioridad en `ActivityPriority`.
+- **Ejemplo:** Widget de Clima (`WeatherWidget`). Muestra temperatura y condición en modo compacto, pronóstico extendido en modo expandido. Prioridad informativa baja (p. ej. `ActivityPriority.Low` = 10).
 
 ### Paso 2: Crear el Modelo de Estado del Widget
 Crea la clase inmutable de estado que encapsula los datos a presentar en `src/OpenDynamic.App/Widgets/Weather/Models/WeatherState.cs`:
@@ -268,25 +280,29 @@ public class WeatherService : IWeatherService, IDisposable
 }
 ```
 
-### Paso 4: Implementar la Clase del Widget (`IWidget` e `IActivitySource`)
-Crea `WeatherWidget.cs` implementando los contratos de la arquitectura:
+### Paso 4: Implementar la Clase del Widget (`IslandWidgetBase` / `IIslandWidget`)
+Crea `WeatherWidget.cs` heredando de `IslandWidgetBase` para heredar las notificaciones reactivas (`Changed` y `WeakReferenceMessenger`), el ciclo de temporizadores transitorios y las fábricas de vistas:
 
 ```csharp
-using OpenDynamic.Core.Widgets;
+using System.Windows.Controls;
+using OpenDynamic.App.Widgets;
+using OpenDynamic.App.Widgets.Weather.Models;
 using OpenDynamic.App.Widgets.Weather.Services;
+using OpenDynamic.App.Widgets.Weather.Views;
+using OpenDynamic.Core.Widgets;
 
 namespace OpenDynamic.App.Widgets.Weather;
 
-public class WeatherWidget : IWidget, IActivitySource, IDisposable
+public sealed class WeatherWidget : IslandWidgetBase, IDisposable
 {
     private readonly IWeatherService _weatherService;
-    public string WidgetId => "widget.weather";
-    public string DisplayName => "Clima";
-    public int Priority => 1; // Prioridad base informativa
+    private WeatherState? _state;
 
-    public event EventHandler<ActivityChangedEventArgs>? ActivityChanged;
+    public override string Id => "weather";
+    public WeatherState? CurrentWeather => _state;
 
     public WeatherWidget(IWeatherService weatherService)
+        : base(ActivityPriority.Low)
     {
         _weatherService = weatherService;
         _weatherService.WeatherUpdated += OnWeatherUpdated;
@@ -294,24 +310,31 @@ public class WeatherWidget : IWidget, IActivitySource, IDisposable
 
     private void OnWeatherUpdated(object? sender, EventArgs e)
     {
-        bool hasData = _weatherService.CurrentWeather != null;
-        ActivityChanged?.Invoke(this, new ActivityChangedEventArgs(
-            WidgetId,
-            isActive: hasData,
-            priority: Priority,
-            data: _weatherService.CurrentWeather
-        ));
+        _state = _weatherService.CurrentWeather;
+        if (_state != null)
+        {
+            CurrentActivity = new IslandActivity(Id, _state.ConditionText, Priority);
+            Activate();
+        }
+        else
+        {
+            Deactivate();
+        }
     }
 
-    public void Dispose()
+    public override UserControl? CreateCompactView() => new WeatherCompactView { DataContext = this };
+    public override UserControl? CreateExpandedView() => new WeatherExpandedView { DataContext = this };
+
+    public override void Dispose()
     {
         _weatherService.WeatherUpdated -= OnWeatherUpdated;
+        base.Dispose();
     }
 }
 ```
 
 ### Paso 5: Notificar Actividad al `IslandOrchestrator`
-Asegúrate de que `ActivityChanged` emita un evento con `isActive: true` cuando haya información disponible y `isActive: false` si el widget entra en reposo. El `IslandOrchestrator` escuchará este evento automáticamente tras el registro.
+Usa `Activate(...)` / `Deactivate()` (y `CurrentActivity`) heredados de `IslandWidgetBase` cuando haya o deje de haber contenido. El `IslandOrchestrator` escucha `Changed` automáticamente tras registrar el widget.
 
 ### Paso 6: Diseñar la Vista Compacta en XAML (`WeatherCompactView.xaml`)
 Crea `Widgets/Weather/Views/WeatherCompactView.xaml` con controles ligeros pensados para una altura de 36 DIP:
@@ -331,7 +354,7 @@ Crea `Widgets/Weather/Views/WeatherCompactView.xaml` con controles ligeros pensa
 ```
 
 ### Paso 7: Diseñar la Vista Expandida en XAML (`WeatherExpandedView.xaml`)
-Crea `Widgets/Weather/Views/WeatherExpandedView.xaml` para el modo expandido (hasta 400x160 DIP):
+Crea `Widgets/Weather/Views/WeatherExpandedView.xaml` para el modo expandido (p. ej. 400x185 DIP):
 
 ```xml
 <UserControl x:Class="OpenDynamic.App.Widgets.Weather.Views.WeatherExpandedView"
@@ -358,49 +381,26 @@ Crea `Widgets/Weather/Views/WeatherExpandedView.xaml` para el modo expandido (ha
 </UserControl>
 ```
 
-### Paso 8: Registrar los `DataTemplate` en `IslandView.xaml`
-En `Views/IslandView.xaml`, mapea el modelo `WeatherState` a las vistas compactas y expandidas:
+### Paso 8: Exponer los `DataContext` y Dimensiones en el Widget y `IslandView`
+Devuelve instancias de `WeatherCompactView` y `WeatherExpandedView` en `CreateCompactView()` / `CreateExpandedView()` con su `DataContext` asignado (si el widget requiere tamaño expandido personalizado, indícalo en `IslandView` al resolver dimensiones del widget activo).
 
-```xml
-<DataTemplate DataType="{x:Type weatherModels:WeatherState}">
-    <!-- Selector o vista correspondiente según el estado de la cápsula -->
-    <weatherViews:WeatherCompactView />
-</DataTemplate>
-```
-
-### Paso 9: Registrar el Servicio y Widget en el Contenedor DI
-En `App.xaml.cs` (o `Program.cs`), añade las dependencias:
+### Paso 9: Registrar el Servicio y Widget en `App.xaml.cs`
+En `App.xaml.cs`, registra e inicializa las dependencias:
 
 ```csharp
 // Registro en ConfigureServices
 services.AddSingleton<IWeatherService, WeatherService>();
 services.AddSingleton<WeatherWidget>();
 
-// Al inicializar el MainWindow / IslandOrchestrator:
+// Al inicializar el IslandOrchestrator en OnStartup:
 var orchestrator = serviceProvider.GetRequiredService<IslandOrchestrator>();
-orchestrator.RegisterActivitySource(serviceProvider.GetRequiredService<WeatherWidget>());
+var weatherWidget = serviceProvider.GetRequiredService<WeatherWidget>();
+orchestrator.RegisterWidget(weatherWidget);
+weatherWidget.Initialize();
 ```
 
 ### Paso 10: Escribir Pruebas Unitarias en `OpenDynamic.Tests`
-En el proyecto de pruebas `tests/OpenDynamic.Tests/Widgets/WeatherWidgetTests.cs`, valida la lógica de negocio y emisión de actividades:
-
-```csharp
-[Fact]
-public void WeatherWidget_EmitsActivity_WhenDataIsLoaded()
-{
-    var mockService = new MockWeatherService();
-    using var widget = new WeatherWidget(mockService);
-    
-    ActivityChangedEventArgs? capturedEvent = null;
-    widget.ActivityChanged += (s, e) => capturedEvent = e;
-
-    mockService.TriggerUpdate(new WeatherState(25, "Despejado", "Sun", "Madrid", 40, 10));
-
-    Assert.NotNull(capturedEvent);
-    Assert.True(capturedEvent.IsActive);
-    Assert.Equal("widget.weather", capturedEvent.WidgetId);
-}
-```
+En el proyecto de pruebas `tests/OpenDynamic.Tests/`, valida la lógica pura de dominio extraída en `OpenDynamic.Core` sin depender de WPF ni tipos de UI.
 
 ---
 
