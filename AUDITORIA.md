@@ -10,7 +10,7 @@
 
 `openDynamic` presenta una arquitectura limpia basada en separación estricta entre lógica pura agnóstica de plataforma (`OpenDynamic.Core`, `net10.0`) y host nativo Windows/WPF (`OpenDynamic.App`, `net10.0-windows10.0.19041.0`), sin presencia de hooks globales de bajo nivel (`WH_MOUSE_LL`/`WH_KEYBOARD_LL`) ni polling ocioso en reposo. No obstante, la auditoría identificó problemas críticos y altos en concurrencia inter-hilos (`TimerCollection` -> UI y captura WASAPI), durabilidad ante cortes eléctricos en persistencia (`settings.json` y `timers.json`), accesibilidad en Alto Contraste claro, ciclos de vida de widgets transitorios/expandibles y retención de recursos/handles tras cierre o cambios de sesión.
 
-Durante la Fase 3 se aplicaron **38 commits atómicos** sobre `audit/fixes` resolviendo los **4 hallazgos críticos**, los **18 hallazgos altos** (más una corrección de claves de propiedad WinRT Bluetooth detectada al ejecutar la prueba real en frío de Fase 4) y la mayoría de los hallazgos medios y bajos sin alterar el diseño visual ni eliminar funciones existentes. En Fase 4, el formateo (`.editorconfig`), las compilaciones en **Debug** y **Release** (`0` advertencias, `0` errores), el arranque en frío (`--smoke-test`) y la suite completa de pruebas (**653 / 653** superadas frente a la línea base de **619 / 619**) pasaron íntegramente.
+Durante la Fase 3 y su verificación interactiva posterior se aplicaron **39 commits atómicos** de corrección/documentación sobre `audit/fixes`, resolviendo los **4 hallazgos críticos**, los **18 hallazgos altos** (más las correcciones de claves PKEY WinRT Bluetooth y despliegue/cuarentena de vistas detectadas al ejecutar la aplicación real) y la mayoría de los hallazgos medios y bajos sin alterar el diseño visual ni eliminar funciones existentes. En Fase 4, el formateo (`.editorconfig`), las compilaciones en **Debug** y **Release** (`0` advertencias, `0` errores), la instanciación STA de las **40 vistas XAML** en modo normal y Alto Contraste, el arranque en frío (`--smoke-test`) y la suite completa de pruebas (**653 / 653** superadas frente a la línea base de **619 / 619**) pasaron íntegramente.
 
 ---
 
@@ -20,7 +20,7 @@ Durante la Fase 3 se aplicaron **38 commits atómicos** sobre `audit/fixes` reso
 
 | ID | Severidad | Archivo:línea | Descripción | Estado |
 |---|---|---|---|---|
-| **C-01** | 🔴 Crítico | `AccessibilityThemeManager.cs:46`, `SettingsWindow.xaml`, `IslandView.xaml.cs` | Alto Contraste roto en temas claros (fondo negro fijo con texto del sistema negro), mezcla de tarjetas `#1C1E24` y borde de carátula sobrescribiendo `AppBorderBrush`. | **Corregido** (`7723fd1`) |
+| **C-01** | 🔴 Crítico | `AccessibilityThemeManager.cs:46`, `SettingsWindow.xaml`, `IslandView.xaml.cs`, `MediaExpandedView.xaml:281` | Alto Contraste roto en temas claros y fallo BAML corregido en `MediaExpandedView` (`DataTrigger.Binding` de `{DynamicResource}` -> `(SystemParameters.HighContrast)`). | **Corregido** (`7723fd1`, `560e5c8`) |
 | **C-02** | 🔴 Crítico | `TimerCollection.cs:377`, `TimerWidget.cs:418` | Acceso cruzado de hilos: `_backgroundTimer` dispara eventos en `ThreadPool` y `TimerWidget` mutaba controles/timers WPF sin `Dispatcher`. | **Corregido** (`d1bea7e`) |
 | **C-03** | 🔴 Crítico | `AudioSpectrumService.cs:226` | Condición de carrera entre `OnDataAvailable` y `StopCapture_NoLock` sobre `_capture`, buffers de bandas sin sincronizar y `_fallbackToSimulated` permanente. | **Corregido** (`9da7990`) |
 | **C-04** | 🔴 Crítico | `SettingsService.cs:109`, `SettingsService.cs:334` | Escritura atómica sin `Flush(true)`, sobrescritura incondicional de `.bak` sin recuperación, pérdida de propiedades si falta `SchemaVersion`, y `SettingsChanged` dentro de `lock`. | **Corregido** (`38faa3e`) |
@@ -45,7 +45,7 @@ Durante la Fase 3 se aplicaron **38 commits atómicos** sobre `audit/fixes` reso
 | **M-01** | 🟡 Medio | `IslandWindow.xaml.cs:609`, `SettingsViewModel.cs` | Doble manejo `WM_POWERBROADCAST` + `PowerModeChanged`, re-orquestación doble en hover y reposicionamiento completo innecesario en toggles de privacidad. | **Corregido** (`4ee2b8a`) |
 | **M-02** | 🟡 Medio | `TrayIconManager.cs:265`, `WindowPositioner.cs:145` | "Reiniciar Posición" incompleto (`ScaleFactor`/`CapsuleHeight`), `SWP_SHOWWINDOW` mostrando ventana oculta y sobrescritura de `TargetMonitorIndex` en desconexión temporal. | **Corregido** (`cd74ccd`) |
 | **M-03** | 🟡 Medio | `FullscreenWatcher.cs:217` | Falso positivo multi-monitor cuando `foregroundMonitor == IntPtr.Zero` y limpieza de evento posterior a `Stop()` en `Dispose()`. | **Corregido** (`1938f7f`) |
-| **M-04** | 🟡 Medio | `MediaWidget.cs:485`, `IslandWidgetBase.cs` y 4 widgets transitorios | Carrera de actualización de color acento asíncrona, cierre del Singleton `AudioSpectrumService` al disponer widget y falta de pausa transitoria al expandir `Volume`/`Device`/`Network`/`Privacy`. | **Corregido** (`8ff9dd5`) |
+| **M-04** | 🟡 Medio | `MediaWidget.cs:485`, `IslandWidgetBase.cs`, `IslandWindow.xaml.cs`, 4 widgets transitorios | Carrera de color acento, cierre del Singleton espectro, pausa transitoria al expandir y protección contra colapso por clic interno sobre vistas expandidas. | **Corregido** (`8ff9dd5`, `560e5c8`) |
 | **M-05** | 🟡 Medio | `DeviceService.cs:422`, `HardwareWidget.cs:284`, `HardwareService.cs` | Petición AEP Bluetooth incompleta + error de sintaxis WinRT PKEY corregido en Fase 4 (`1806fb3`), intervalo en `HardwareWidget` sin `Dispatcher` y contadores GPU obsoletos. | **Corregido** (`9a783a3`, `1806fb3`) |
 | **M-06** | 🟡 Medio | `ScreenshotWatcherService.cs:282`, `TimerWidget.cs:146`, `StopwatchWidget.cs:53` | Doble decodificación de bitmap con miniaturas desactivadas, mapa de deduplicación sin poda, pinceles sin caché/congelar; caché de `UserControl` en 11 widgets descartada intencionalmente. | **Corregido (parcial)** (`fab36e8`) |
 | **M-07** | 🟡 Medio | `IslandView.xaml.cs:308`, vistas XAML de widgets | Carrera en `TransitionContent` y fade-out de satélite fijo en 180 ms corregidos; adaptaciones High Contrast aplicadas (`7723fd1`). Detalles menores hexadecimales en tema oscuro estándar mantenidos. | **Corregido (parcial)** (`8fb9b9d`, `7723fd1`, `e970ea8`) |
@@ -106,6 +106,7 @@ En orden cronológico de aplicación sobre `audit/fixes` (desde la base `main`):
 36. **`379b06c`** — `refactor(animation): reuse Step in OnRendering and extract ConfigureSpring helper` (`B-02`): Eliminación de duplicación de integración de resortes en `IslandAnimator`.
 37. **`554386d`** — `docs(architecture): sync widget count, priority table, diagram nodes, and widget API examples` (`B-04`): Sincronización de diagrama Mermaid, dimensiones expandidas (`400x185` DIP), tabla `ActivityPriority` y guía `IslandWidgetBase` en `docs/arquitectura.md`.
 38. **`1806fb3`** — `fix(devices): use valid Windows AEP CoD/battery property keys and catch COMException fallback` (verificación Fase 4 / `M-05`): Corrección de `System.Devices.Aep.Bluetooth.Cod.Major` y `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` validados contra `propsys.dll` + captura de `COMException` en el respaldo de `DeviceService.StartBluetoothWatcher()`, eliminando el `COMException 0x8002802B` observado durante la prueba inicial `--smoke-test`.
+39. **`560e5c8`** — `fix(views,orchestration): fix MediaExpandedView DataTrigger binding, QuarantineWidget NRE, and expanded click-collapse` (verificación interactiva / `C-01`, `M-04`): Reemplazo de `{DynamicResource {x:Static SystemParameters.HighContrastKey}}` en `DataTrigger.Binding` de `MediaExpandedView.xaml:281` por `Binding="{Binding Path=(SystemParameters.HighContrast)}"` (eliminando `XamlParseException` que ponía en cuarentena `'media'`), aislamiento asíncrono de re-orquestación en `IslandOrchestrator.QuarantineWidget` evitando `NullReferenceException` sobre `_activePrimaryWidget.Id`, y bloqueo de colapso accidental al pulsar dentro de controles interactivos o vistas transitorias pausadas en `Expanded`.
 
 ---
 
@@ -130,11 +131,12 @@ En orden cronológico de aplicación sobre `audit/fixes` (desde la base `main`):
 
 ## Anexo: Resultados de Verificación Final (Fase 4)
 
-| Verificación | Línea base (Fase 1) | Resultado final (tras `1806fb3`) |
+| Verificación | Línea base (Fase 1) | Resultado final (tras `560e5c8`) |
 |---|---|---|
 | **Formato (`dotnet format --verify-no-changes --no-restore`)** | Código `0` | **Código `0`** |
 | **Build Debug (`dotnet build -c Debug --no-restore`)** | `0` adv., `0` err. | **`0` adv., `0` err.** |
 | **Build Release (`dotnet build -c Release --no-restore`)** | `0` adv., `0` err. | **`0` adv., `0` err.** |
 | **Suite de pruebas (`dotnet test -c Release --no-build`)** | `619 / 619` | **`653 / 653`** (`+34` pruebas, `0` fallos, `0` omitidas) |
-| **Arranque en frío (`OpenDynamic.App.exe --smoke-test`)** | Bloqueado por instancia previa (`PID 17580`) | **Éxito (`EXIT_CODE=0`, ~3.1 s)**, watchers Bluetooth/Audio/Network/Privacy/Volume/Media/Hotkey activos y cierre limpio (`0` excepciones en log). |
+| **Vistas XAML STA (normal y Alto Contraste)** | No verificadas | **`40 / 40` vistas `OK`** (`TOTAL_FAILURES=0`) + prueba de cuarentena sin NRE |
+| **Arranque en frío (`OpenDynamic.App.exe --smoke-test`)** | Bloqueado por instancia previa (`PID 17580`) | **Éxito (`EXIT_CODE=0`)**, watchers Bluetooth/Audio/Network/Privacy/Volume/Media/Hotkey activos y cierre limpio (`0` `[ERR]` en log). |
 | **Chequeo CI de términos prohibidos (`git grep` en `src/` y `tests/`)** | `0` coincidencias | **`0` coincidencias** (`exit 1` esperado en `git grep`) |
