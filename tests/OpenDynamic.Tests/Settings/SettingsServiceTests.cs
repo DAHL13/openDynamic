@@ -1047,4 +1047,81 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.NotNull(s.IgnoredPrivacyApps);
         Assert.NotNull(s.IgnoredDeviceNames);
     }
+
+    [Fact]
+    public void Load_WhenSchemaVersionMissing_PreservesExplicitPropertiesPresentInJson()
+    {
+        string filePath = Path.Combine(_testDirectory, "settings_explicit_no_schema.json");
+        const string noSchemaWithExplicitOverrides = """
+        {
+          "CapsuleWidth": 225.0,
+          "EnableNetworkAlerts": false,
+          "EnableStopwatchWidget": false,
+          "EnableClipboardWidget": true,
+          "EnableScreenshotWidget": false,
+          "EnableEnergySaverAlerts": false,
+          "EnableAmbientClock": false
+        }
+        """;
+
+        File.WriteAllText(filePath, noSchemaWithExplicitOverrides);
+
+        using var service = new SettingsService(filePath, debounceMilliseconds: 100);
+        service.Load();
+
+        var s = service.CurrentSettings;
+        Assert.Equal(AppSettings.CurrentSchemaVersion, s.SchemaVersion);
+        Assert.Equal(225.0, s.CapsuleWidth);
+        Assert.False(s.EnableNetworkAlerts);
+        Assert.False(s.EnableStopwatchWidget);
+        Assert.True(s.EnableClipboardWidget);
+        Assert.False(s.EnableScreenshotWidget);
+        Assert.False(s.EnableEnergySaverAlerts);
+        Assert.False(s.EnableAmbientClock);
+    }
+
+    [Fact]
+    public void Load_WhenFileCorruptedAfterValidSave_RestoresLastKnownGoodBackupAndKeepsCorruptBak()
+    {
+        string filePath = Path.Combine(_testDirectory, "settings_good_backup_restore.json");
+        using var service = new SettingsService(filePath, debounceMilliseconds: 100);
+        service.Load();
+        service.CurrentSettings.CapsuleWidth = 240.0;
+        service.CurrentSettings.EnableClipboardWidget = true;
+        service.SaveImmediate();
+
+        const string corruptPayload = "{ definitely broken json !!!";
+        File.WriteAllText(filePath, corruptPayload);
+
+        service.Load();
+
+        Assert.Equal(corruptPayload, File.ReadAllText(service.BackupFilePath));
+        Assert.Equal(240.0, service.CurrentSettings.CapsuleWidth);
+        Assert.True(service.CurrentSettings.EnableClipboardWidget);
+    }
+
+    [Fact]
+    public void SettingsChanged_InvokedOutsideSyncLock_DoesNotDeadlockAcrossThreads()
+    {
+        string filePath = Path.Combine(_testDirectory, "settings_reentrant_event.json");
+        using var service = new SettingsService(filePath, debounceMilliseconds: 100);
+        bool handlerCompleted = false;
+
+        service.SettingsChanged += (_, _) =>
+        {
+            // Running SaveDebounced on a worker thread inside SettingsChanged would deadlock
+            // if SettingsChanged were invoked while holding _syncLock.
+            var worker = Task.Run(() =>
+            {
+                service.CurrentSettings.CapsuleWidth = 212.0;
+                service.SaveDebounced();
+            });
+            handlerCompleted = worker.Wait(TimeSpan.FromSeconds(3));
+        };
+
+        service.Load();
+
+        Assert.True(handlerCompleted);
+        Assert.Equal(212.0, service.CurrentSettings.CapsuleWidth);
+    }
 }
