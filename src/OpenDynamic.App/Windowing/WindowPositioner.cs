@@ -142,6 +142,9 @@ public class WindowPositioner
             monitorArea.Left, monitorArea.Top, monitorArea.Width, monitorArea.Height,
             dpi.DpiX, dpi.DpiY, dpi.ScaleX, OffsetXDip);
 
+        uint swpFlags = NativeMethods.SWP_NOACTIVATE |
+            (NativeMethods.IsWindowVisible(hwnd) ? NativeMethods.SWP_SHOWWINDOW : 0u);
+
         bool success = NativeMethods.SetWindowPos(
             hwnd,
             NativeMethods.HWND_TOPMOST,
@@ -149,7 +152,7 @@ public class WindowPositioner
             placement.Y,
             placement.Width,
             placement.Height,
-            NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+            swpFlags);
 
         if (!success)
         {
@@ -218,10 +221,10 @@ public class WindowPositioner
         }
 
         // Safe fallback to Primary monitor if target monitor was disconnected or index out of bounds
-        if (TargetMonitorIndex >= monitors.Count)
+        // Do not overwrite TargetMonitorIndex so reconnecting the display restores the user's choice.
+        if (TargetMonitorIndex < 0 || TargetMonitorIndex >= monitors.Count)
         {
-            Log.Warning("Target monitor index {Index} is out of range ({Count} connected). Falling back to Primary monitor.", TargetMonitorIndex, monitors.Count);
-            TargetMonitorIndex = 0;
+            Log.Warning("Target monitor index {Index} is out of range ({Count} connected). Temporarily falling back to Primary monitor.", TargetMonitorIndex, monitors.Count);
         }
 
         var fallbackPrimary = monitors.FirstOrDefault(m => m.IsPrimary);

@@ -265,15 +265,22 @@ public sealed class TrayIconManager : IDisposable
         resetPosItem.Click += (_, _) =>
         {
             Log.Information("Reiniciar Posición requested from tray context menu.");
-            _settingsService.CurrentSettings.OffsetX = 0.0;
-            _settingsService.CurrentSettings.OffsetY = 0.0;
-            _settingsService.CurrentSettings.CapsuleWidth = 200.0;
-            _settingsService.CurrentSettings.CapsuleCornerRadius = 14.0;
-            _settingsService.CurrentSettings.TargetMonitorIndex = 0;
+            var defaults = new Core.Settings.AppSettings();
+            _settingsService.CurrentSettings.OffsetX = defaults.OffsetX;
+            _settingsService.CurrentSettings.OffsetY = defaults.OffsetY;
+            _settingsService.CurrentSettings.CapsuleWidth = defaults.CapsuleWidth;
+            _settingsService.CurrentSettings.CapsuleHeight = defaults.CapsuleHeight;
+            _settingsService.CurrentSettings.CapsuleCornerRadius = defaults.CapsuleCornerRadius;
+            _settingsService.CurrentSettings.ScaleFactor = defaults.ScaleFactor;
+            _settingsService.CurrentSettings.TargetMonitorIndex = defaults.TargetMonitorIndex;
             _settingsService.SaveDebounced();
 
             var window = _getIslandWindow?.Invoke();
-            if (window != null)
+            if (window is IslandWindow islandWindow)
+            {
+                islandWindow.ApplySettingsAndReposition();
+            }
+            else if (window != null)
             {
                 var helper = new System.Windows.Interop.WindowInteropHelper(window);
                 if (helper.Handle != IntPtr.Zero)
