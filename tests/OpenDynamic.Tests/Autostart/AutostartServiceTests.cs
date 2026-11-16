@@ -104,4 +104,31 @@ public sealed class AutostartServiceTests
         Assert.False(service.IsEnabled());
         Assert.Null(fakeRegistry.GetValue(AutostartServiceCore.RunSubKey, AutostartServiceCore.AppValueName));
     }
+
+    [Fact]
+    public void GetRegisteredPath_QuotedPathWithArguments_ExtractsExecutablePathCleanly()
+    {
+        var fakeRegistry = new FakeRegistryAccessor();
+        const string exePath = @"C:\Program Files\openDynamic\OpenDynamic.App.exe";
+        fakeRegistry.SetValue(
+            AutostartServiceCore.RunSubKey,
+            AutostartServiceCore.AppValueName,
+            $"\"{exePath}\" --minimized --profile default");
+
+        var service = new AutostartServiceCore(fakeRegistry, () => exePath);
+
+        Assert.Equal(exePath, service.GetRegisteredPath());
+    }
+
+    [Fact]
+    public void SetEnabled_InvalidOrNonExeProcessPath_ReturnsFalseWithoutWritingRegistry()
+    {
+        var fakeRegistry = new FakeRegistryAccessor();
+        var unrootedService = new AutostartServiceCore(fakeRegistry, () => "relative\\app.exe");
+        var nonExeService = new AutostartServiceCore(fakeRegistry, () => @"C:\Program Files\openDynamic\script.cmd");
+
+        Assert.False(unrootedService.SetEnabled(true));
+        Assert.False(nonExeService.SetEnabled(true));
+        Assert.Null(fakeRegistry.GetValue(AutostartServiceCore.RunSubKey, AutostartServiceCore.AppValueName));
+    }
 }

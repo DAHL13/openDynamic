@@ -78,7 +78,9 @@ public sealed class ClipboardHistoryManager
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
         _capacity = Math.Clamp(capacity, MinAllowedCapacity, MaxAllowedCapacity);
-        _expiration = expiration ?? DefaultExpiration;
+        _expiration = expiration.HasValue && expiration.Value > TimeSpan.Zero
+            ? expiration.Value
+            : DefaultExpiration;
     }
 
     /// <summary>

@@ -99,4 +99,35 @@ public sealed class ScreenshotHistoryTests
         Assert.Equal("1920 × 1080", entry.FormattedDimensions);
         Assert.Equal("1920 × 1080 • 250 KB", entry.MetadataSummary);
     }
+
+    [Fact]
+    public void Constructor_NonPositiveRetentionAndConcurrentProbeInGetRecentEntries_BehaveSafely()
+    {
+        var fakeTime = new FakeTimeProvider();
+        ScreenshotHistory? history = null;
+        int probeCount = 0;
+
+        history = new ScreenshotHistory(
+            timeProvider: fakeTime,
+            capacity: 5,
+            retentionDuration: TimeSpan.Zero,
+            fileExistsProbe: path =>
+            {
+                probeCount++;
+                // Verify Count/Remove can run safely during file probing without deadlocking on _syncLock
+                if (probeCount == 2 && history != null)
+                {
+                    _ = history.Count;
+                }
+
+                return true;
+            });
+
+        Assert.Equal(ScreenshotHistory.DefaultRetentionDuration, history.RetentionDuration);
+
+        history.Add(@"C:\Pictures\Screenshots\concurrent.png", 4096);
+        var entries = history.GetRecentEntries();
+        Assert.Single(entries);
+        Assert.True(entries[0].IsAvailable);
+    }
 }

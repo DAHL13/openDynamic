@@ -62,7 +62,7 @@ public static class DeviceCategoryClassifier
 
         foreach (var keyword in AudioKeywords)
         {
-            if (text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            if (MatchesKeyword(text, keyword))
             {
                 return DeviceCategory.Audio;
             }
@@ -70,7 +70,7 @@ public static class DeviceCategoryClassifier
 
         foreach (var keyword in KeyboardKeywords)
         {
-            if (text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            if (MatchesKeyword(text, keyword))
             {
                 return DeviceCategory.Keyboard;
             }
@@ -78,7 +78,7 @@ public static class DeviceCategoryClassifier
 
         foreach (var keyword in MouseKeywords)
         {
-            if (text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            if (MatchesKeyword(text, keyword))
             {
                 return DeviceCategory.Mouse;
             }
@@ -86,7 +86,7 @@ public static class DeviceCategoryClassifier
 
         foreach (var keyword in StorageKeywords)
         {
-            if (text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            if (MatchesKeyword(text, keyword))
             {
                 return DeviceCategory.Storage;
             }
@@ -99,5 +99,38 @@ public static class DeviceCategoryClassifier
         }
 
         return DeviceCategory.Other;
+    }
+
+    private static bool MatchesKeyword(string text, string keyword)
+    {
+        // Short tokens (<= 3 chars, e.g., "anc", "tws", "kbd", "ssd", "hdd") require non-alphanumeric boundaries
+        // so unrelated words like "Enhanced" or "Advanced" do not match "anc".
+        if (keyword.Length > 3)
+        {
+            return text.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+        }
+
+        int searchStart = 0;
+        while (searchStart <= text.Length - keyword.Length)
+        {
+            int index = text.IndexOf(keyword, searchStart, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            bool leftBoundary = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+            int afterIndex = index + keyword.Length;
+            bool rightBoundary = afterIndex >= text.Length || !char.IsLetterOrDigit(text[afterIndex]);
+
+            if (leftBoundary && rightBoundary)
+            {
+                return true;
+            }
+
+            searchStart = index + 1;
+        }
+
+        return false;
     }
 }

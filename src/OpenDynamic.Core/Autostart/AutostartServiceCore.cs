@@ -45,7 +45,26 @@ public class AutostartServiceCore : IAutostartService
             string? raw = _registry.GetValue(RunSubKey, AppValueName);
             if (string.IsNullOrWhiteSpace(raw)) return null;
 
-            return raw.Trim('\"', ' ');
+            string trimmed = raw.Trim();
+            if (trimmed.StartsWith('\"'))
+            {
+                int closingQuote = trimmed.IndexOf('\"', 1);
+                if (closingQuote > 1)
+                {
+                    return trimmed.Substring(1, closingQuote - 1).Trim();
+                }
+
+                return trimmed.Trim('\"', ' ');
+            }
+
+            // If unquoted command line contains arguments after ".exe ", extract executable path segment
+            int exeIndex = trimmed.IndexOf(".exe ", StringComparison.OrdinalIgnoreCase);
+            if (exeIndex >= 0)
+            {
+                return trimmed.Substring(0, exeIndex + 4).Trim();
+            }
+
+            return trimmed.Trim('\"', ' ');
         }
         catch (Exception ex)
         {
@@ -62,9 +81,11 @@ public class AutostartServiceCore : IAutostartService
             if (enable)
             {
                 string? currentPath = _getProcessPath();
-                if (string.IsNullOrWhiteSpace(currentPath))
+                if (string.IsNullOrWhiteSpace(currentPath) ||
+                    !Path.IsPathRooted(currentPath) ||
+                    !string.Equals(Path.GetExtension(currentPath), ".exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    _logger?.Invoke("Cannot enable autostart: Current process path is null or empty.", null);
+                    _logger?.Invoke("Cannot enable autostart: Current process path is invalid or not a rooted .exe path.", null);
                     return false;
                 }
 

@@ -100,6 +100,8 @@ public sealed class NetworkAlertPolicy : IDisposable
     {
         lock (_syncLock)
         {
+            if (_isDisposed) return;
+
             _currentSnapshot = initialSnapshot;
             _lastEmittedSnapshot = initialSnapshot;
             _lastEmittedAlertTimes[$"{(int)initialSnapshot.State}:{initialSnapshot.NetworkName ?? ""}"] = _timeProvider.GetUtcNow();
@@ -159,6 +161,8 @@ public sealed class NetworkAlertPolicy : IDisposable
     {
         lock (_syncLock)
         {
+            if (_isDisposed) return;
+
             var now = _timeProvider.GetUtcNow();
             _suppressUntilUtc = now + _suspendSuppressionDuration;
             _pendingSnapshot = null;
@@ -174,6 +178,8 @@ public sealed class NetworkAlertPolicy : IDisposable
     {
         lock (_syncLock)
         {
+            if (_isDisposed) return;
+
             _pendingSnapshot = null;
             _debounceTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
@@ -250,12 +256,51 @@ public sealed class NetworkAlertPolicy : IDisposable
 
         if (_lastEmittedAlertTimes.Count >= MaxAlertHistoryEntries)
         {
-            _lastEmittedAlertTimes.Clear();
+            PruneExpiredAlertHistoryLocked(now);
+            if (_lastEmittedAlertTimes.Count >= MaxAlertHistoryEntries)
+            {
+                string? oldestKey = null;
+                var oldestTime = DateTimeOffset.MaxValue;
+                foreach (var pair in _lastEmittedAlertTimes)
+                {
+                    if (pair.Value < oldestTime)
+                    {
+                        oldestTime = pair.Value;
+                        oldestKey = pair.Key;
+                    }
+                }
+
+                if (oldestKey != null)
+                {
+                    _lastEmittedAlertTimes.Remove(oldestKey);
+                }
+            }
         }
 
         _lastEmittedAlertTimes[alertKey] = now;
         _lastEmittedSnapshot = pending;
         return pending;
+    }
+
+    private void PruneExpiredAlertHistoryLocked(DateTimeOffset now)
+    {
+        List<string>? expiredKeys = null;
+        foreach (var pair in _lastEmittedAlertTimes)
+        {
+            if ((now - pair.Value) >= _cooldownDuration)
+            {
+                expiredKeys ??= [];
+                expiredKeys.Add(pair.Key);
+            }
+        }
+
+        if (expiredKeys != null)
+        {
+            foreach (string key in expiredKeys)
+            {
+                _lastEmittedAlertTimes.Remove(key);
+            }
+        }
     }
 
     public void Dispose()

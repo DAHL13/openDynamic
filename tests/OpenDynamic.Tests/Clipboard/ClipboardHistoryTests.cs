@@ -213,4 +213,15 @@ public sealed class ClipboardHistoryTests
         Assert.Equal(20, preview.Length);
         Assert.EndsWith("…", preview);
     }
+
+    [Fact]
+    public void Constructor_NonPositiveExpiration_FallsBackToDefaultExpiration()
+    {
+        var clock = new FakeTimeProvider();
+        var manager = new ClipboardHistoryManager(clock, capacity: 5, expiration: TimeSpan.Zero);
+        var managerNegative = new ClipboardHistoryManager(clock, capacity: 5, expiration: TimeSpan.FromSeconds(-10));
+
+        Assert.Equal(ClipboardHistoryManager.DefaultExpiration, manager.Expiration);
+        Assert.Equal(ClipboardHistoryManager.DefaultExpiration, managerNegative.Expiration);
+    }
 }
