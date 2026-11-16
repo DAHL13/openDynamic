@@ -18,7 +18,7 @@ public sealed class MediaService : IMediaService
     private readonly object _lock = new();
     private GlobalSystemMediaTransportControlsSessionManager? _sessionManager;
     private WinRtMediaSession? _currentSession;
-    private bool _isDisposed;
+    private volatile bool _isDisposed;
     private bool _isInitializing;
 
     public IMediaSession? CurrentSession
@@ -125,16 +125,30 @@ public sealed class MediaService : IMediaService
         GlobalSystemMediaTransportControlsSessionManager sender,
         CurrentSessionChangedEventArgs args)
     {
-        if (_isDisposed) return;
-        await UpdateCurrentSessionAsync();
+        try
+        {
+            if (_isDisposed) return;
+            await UpdateCurrentSessionAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Unhandled exception in OnSessionManagerCurrentSessionChanged.");
+        }
     }
 
     private async void OnSessionManagerSessionsChanged(
         GlobalSystemMediaTransportControlsSessionManager sender,
         SessionsChangedEventArgs args)
     {
-        if (_isDisposed) return;
-        await UpdateCurrentSessionAsync();
+        try
+        {
+            if (_isDisposed) return;
+            await UpdateCurrentSessionAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Unhandled exception in OnSessionManagerSessionsChanged.");
+        }
     }
 
     private async Task UpdateCurrentSessionAsync()
@@ -163,11 +177,18 @@ public sealed class MediaService : IMediaService
             // If session is unchanged, do not recreate
             if (winRtSession == null)
             {
-                if (_currentSession != null)
+                if (_currentSession == null)
                 {
-                    oldSession = _currentSession;
-                    _currentSession = null;
+                    return;
                 }
+
+                oldSession = _currentSession;
+                _currentSession = null;
+            }
+            else if (_currentSession != null &&
+                     (ReferenceEquals(_currentSession.RawSession, winRtSession) || Equals(_currentSession.RawSession, winRtSession)))
+            {
+                return;
             }
             else
             {
@@ -189,12 +210,28 @@ public sealed class MediaService : IMediaService
         {
             newSession.SessionClosed += OnCurrentSessionClosed;
             await newSession.RefreshAllAsync();
+
+            bool stillCurrent;
+            lock (_lock)
+            {
+                stillCurrent = !_isDisposed && ReferenceEquals(_currentSession, newSession);
+            }
+
+            if (!stillCurrent)
+            {
+                newSession.SessionClosed -= OnCurrentSessionClosed;
+                newSession.Dispose();
+                return;
+            }
+
             Log.Information("Active media session switched to '{SourceAppId}'.", newSession.SourceAppId);
         }
         else if (oldSession != null)
         {
             Log.Information("No active media sessions currently playing.");
         }
+
+        if (_isDisposed) return;
 
         try
         {
@@ -208,9 +245,16 @@ public sealed class MediaService : IMediaService
 
     private async void OnCurrentSessionClosed(object? sender, EventArgs e)
     {
-        if (_isDisposed) return;
-        Log.Information("Current media session closed by player. Updating media state.");
-        await UpdateCurrentSessionAsync();
+        try
+        {
+            if (_isDisposed) return;
+            Log.Information("Current media session closed by player. Updating media state.");
+            await UpdateCurrentSessionAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Unhandled exception in OnCurrentSessionClosed.");
+        }
     }
 
     /// <summary>

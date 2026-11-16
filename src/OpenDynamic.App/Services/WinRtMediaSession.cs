@@ -14,7 +14,9 @@ namespace OpenDynamic.App.Services;
 public sealed class WinRtMediaSession : IMediaSession
 {
     private readonly GlobalSystemMediaTransportControlsSession _session;
-    private bool _isDisposed;
+    private volatile bool _isDisposed;
+
+    internal GlobalSystemMediaTransportControlsSession RawSession => _session;
 
     public string SourceAppId { get; }
     public MediaPlaybackStatus PlaybackStatus { get; private set; } = MediaPlaybackStatus.Closed;
@@ -77,6 +79,7 @@ public sealed class WinRtMediaSession : IMediaSession
         if (_isDisposed) return;
 
         UpdatePlaybackInfo();
+        if (_isDisposed) return;
         PlaybackInfoChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -85,15 +88,25 @@ public sealed class WinRtMediaSession : IMediaSession
         if (_isDisposed) return;
 
         UpdateTimelineProperties();
+        if (_isDisposed) return;
         TimelinePropertiesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async void OnMediaPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
     {
-        if (_isDisposed) return;
+        try
+        {
+            if (_isDisposed) return;
 
-        await UpdateMediaPropertiesAsync();
-        MediaPropertiesChanged?.Invoke(this, EventArgs.Empty);
+            await UpdateMediaPropertiesAsync();
+            if (_isDisposed) return;
+
+            MediaPropertiesChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Unhandled exception in OnMediaPropertiesChanged for '{SourceAppId}'.", SourceAppId);
+        }
     }
 
     private void UpdatePlaybackInfo()
@@ -160,7 +173,7 @@ public sealed class WinRtMediaSession : IMediaSession
         try
         {
             var winRtProps = await _session.TryGetMediaPropertiesAsync();
-            if (winRtProps == null) return;
+            if (_isDisposed || winRtProps == null) return;
 
             BitmapImage? frozenBitmap = null;
             if (winRtProps.Thumbnail != null)
@@ -168,13 +181,18 @@ public sealed class WinRtMediaSession : IMediaSession
                 try
                 {
                     using var stream = await winRtProps.Thumbnail.OpenReadAsync();
+                    if (_isDisposed || stream == null) return;
+
                     using var netStream = stream.AsStreamForRead();
                     using var memStream = new MemoryStream();
                     await netStream.CopyToAsync(memStream);
+                    if (_isDisposed) return;
+
                     memStream.Position = 0;
 
                     var bmp = new BitmapImage();
                     bmp.BeginInit();
+                    bmp.DecodePixelWidth = 256;
                     bmp.CacheOption = BitmapCacheOption.OnLoad;
                     bmp.StreamSource = memStream;
                     bmp.EndInit();
@@ -186,6 +204,8 @@ public sealed class WinRtMediaSession : IMediaSession
                     Log.Debug(ex, "Could not decode thumbnail for media session '{SourceAppId}'.", SourceAppId);
                 }
             }
+
+            if (_isDisposed) return;
 
             ThumbnailImage = frozenBitmap;
             Properties = new MediaPropertiesInfo(
