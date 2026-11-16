@@ -94,8 +94,10 @@ public sealed class TimerWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly TimingUiCoordinator _timingCoordinator;
     private readonly ITimerPersistenceService? _persistenceService;
+    private readonly Dispatcher _dispatcher;
 
     private readonly DispatcherTimer _alertTimer;
+    private volatile bool _isDisposed;
     private bool _isCompletedAlert;
     private string _currentAlertTitle = "¡Tiempo cumplido!";
     private string _currentAlertSubtitle = "Temporizador";
@@ -188,6 +190,7 @@ public sealed class TimerWidget : IslandWidgetBase
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _timingCoordinator = timingCoordinator ?? throw new ArgumentNullException(nameof(timingCoordinator));
         _persistenceService = persistenceService;
+        _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         TogglePlayPauseCommand = new RelayCommand(TogglePlayPause);
         ResetCommand = new RelayCommand(Reset);
@@ -206,14 +209,14 @@ public sealed class TimerWidget : IslandWidgetBase
         _timerCollection.AlertTriggered += OnCollectionAlertTriggered;
         _timerCollection.TimersChanged += OnCollectionTimersChanged;
 
-        _alertTimer = new DispatcherTimer();
+        _alertTimer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher);
         _alertTimer.Tick += OnAlertTimerTick;
 
         _timingCoordinator.RegisterTimerWidget(() => IsActive, RefreshFromTick);
 
         WeakReferenceMessenger.Default.Register<MotionProfileChangedMessage>(this, (_, msg) =>
         {
-            IsDecorativeAllowed = msg.Profile.AllowDecorative;
+            DispatchToUi(() => IsDecorativeAllowed = msg.Profile.AllowDecorative);
         });
 
         // Restore persisted timers if any were saved
@@ -410,14 +413,38 @@ public sealed class TimerWidget : IslandWidgetBase
         UpdatePresentation();
     }
 
+    private void DispatchToUi(Action action)
+    {
+        if (_isDisposed) return;
+
+        if (_dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (!_isDisposed)
+            {
+                action();
+            }
+        });
+    }
+
     private void OnCollectionTick(object? sender, TimerSnapshot snapshot)
     {
-        UpdatePresentation();
+        DispatchToUi(UpdatePresentation);
     }
 
     private void OnCollectionAlertTriggered(object? sender, TimerAlert alert)
     {
-        if (!_settings.EnableTimerWidget)
+        DispatchToUi(() => HandleCollectionAlertTriggered(alert));
+    }
+
+    private void HandleCollectionAlertTriggered(TimerAlert alert)
+    {
+        if (_isDisposed || !_settings.EnableTimerWidget)
         {
             return;
         }
@@ -495,10 +522,14 @@ public sealed class TimerWidget : IslandWidgetBase
 
     private void OnCollectionTimersChanged(object? sender, EventArgs e)
     {
-        RebuildDisplayTimers();
-        _timingCoordinator.EvaluateTimerState();
-        _persistenceService?.Save(_timerCollection.Timers);
-        UpdatePresentation();
+        DispatchToUi(() =>
+        {
+            if (_isDisposed) return;
+            RebuildDisplayTimers();
+            _timingCoordinator.EvaluateTimerState();
+            _persistenceService?.Save(_timerCollection.Timers);
+            UpdatePresentation();
+        });
     }
 
     private void RebuildDisplayTimers()
@@ -635,6 +666,7 @@ public sealed class TimerWidget : IslandWidgetBase
     {
         if (disposing)
         {
+            _isDisposed = true;
             _alertTimer.Stop();
             _alertTimer.Tick -= OnAlertTimerTick;
 
