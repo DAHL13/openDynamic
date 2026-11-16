@@ -15,6 +15,8 @@ public partial class App : Application
     private Services.IHotkeyService? _hotkeyService;
     private System.Windows.Interop.HwndSource? _hwndSource;
     private System.Windows.Interop.HwndSourceHook? _taskbarCreatedHook;
+    private bool _isPrimaryInstance;
+    private bool _themeInitialized;
 
     public static new App Current => (App)Application.Current;
 
@@ -35,7 +37,6 @@ public partial class App : Application
 
         LoggingConfiguration.ConfigureLogging();
         RegisterGlobalExceptionHandlers();
-        AccessibilityThemeManager.Initialize();
 
         // Configure dependency injection
         var serviceCollection = new ServiceCollection();
@@ -50,6 +51,10 @@ public partial class App : Application
             Shutdown();
             return;
         }
+
+        _isPrimaryInstance = true;
+        AccessibilityThemeManager.Initialize();
+        _themeInitialized = true;
 
         _singleInstance.InstanceActivated += () =>
         {
@@ -293,34 +298,45 @@ public partial class App : Application
     {
         try
         {
-            if (_hwndSource != null && _taskbarCreatedHook != null)
+            if (_isPrimaryInstance)
             {
-                _hwndSource.RemoveHook(_taskbarCreatedHook);
-                _taskbarCreatedHook = null;
+                if (_hwndSource != null && _taskbarCreatedHook != null)
+                {
+                    _hwndSource.RemoveHook(_taskbarCreatedHook);
+                    _taskbarCreatedHook = null;
+                }
+                _hwndSource = null;
+
+                _trayIconManager?.Dispose();
+                _trayIconManager = null;
+
+                _hotkeyService?.Dispose();
+                _hotkeyService = null;
+
+                var settingsService = Services?.GetService<Core.Settings.ISettingsService>();
+                settingsService?.SaveImmediate();
+
+                var settingsWindow = Services?.GetService<Views.SettingsWindow>();
+                settingsWindow?.ForceClose();
+
+                var islandWindow = Services?.GetService<Windowing.IslandWindow>();
+                islandWindow?.Close();
+
+                settingsService?.Dispose();
             }
-            _hwndSource = null;
 
-            _trayIconManager?.Dispose();
-            _trayIconManager = null;
-
-            _hotkeyService?.Dispose();
-            _hotkeyService = null;
-
-            var settingsService = Services?.GetService<Core.Settings.ISettingsService>();
-            settingsService?.SaveImmediate();
-            settingsService?.Dispose();
-
-            var settingsWindow = Services?.GetService<Views.SettingsWindow>();
-            settingsWindow?.ForceClose();
-
-            var islandWindow = Services?.GetService<Windowing.IslandWindow>();
-            islandWindow?.Close();
+            if (_themeInitialized)
+            {
+                AccessibilityThemeManager.Shutdown();
+                _themeInitialized = false;
+            }
 
             if (Services is IDisposable disposableServices)
             {
                 disposableServices.Dispose();
             }
             _singleInstance?.Dispose();
+            _singleInstance = null;
         }
         catch (Exception ex)
         {
