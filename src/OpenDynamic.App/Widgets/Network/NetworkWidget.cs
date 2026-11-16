@@ -120,8 +120,11 @@ public sealed class NetworkWidget : IslandWidgetBase
                 snapshot.State, snapshot.Type, duration.TotalSeconds);
 
             // Activate transient notice with priority 65
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultNetworkPriority);
-            ResetTransientTimer(duration);
+            ActivateTransientOrKeepExpanded(duration, _settings.DefaultNetworkPriority, () =>
+            {
+                Log.Debug("NetworkWidget transient lifespan expired. Deactivating.");
+                Deactivate();
+            });
         });
     }
 
@@ -149,13 +152,19 @@ public sealed class NetworkWidget : IslandWidgetBase
         }
     }
 
-    private void ResetTransientTimer(TimeSpan duration)
+    public override void OnExpand()
     {
-        ResetTransientTimer(duration, () =>
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
         {
-            Log.Debug("NetworkWidget transient lifespan expired. Deactivating.");
-            Deactivate();
-        });
+            Log.Debug("NetworkWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     public override UserControl? CreateCompactView() => new NetworkCompactView { DataContext = this };

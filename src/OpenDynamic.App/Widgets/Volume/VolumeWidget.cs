@@ -141,9 +141,7 @@ public sealed class VolumeWidget : IslandWidgetBase
             }
 
             // Trigger transient activation (2 seconds default, Priority 80)
-            var duration = GetTransientDuration();
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
-            ResetTransientTimer(duration);
+            ActivateTransientVolume(GetTransientDuration());
 
             // Privacy: do not log DeviceName
             Log.Information("VolumeWidget transient activated on island: Volume={Volume:P0}, Muted={Muted}, Priority={Priority}",
@@ -174,13 +172,28 @@ public sealed class VolumeWidget : IslandWidgetBase
     /// <summary>
     /// Resets the transient auto-expiration timer.
     /// </summary>
-    private void ResetTransientTimer(TimeSpan duration)
+    private void ActivateTransientVolume(TimeSpan duration)
     {
-        ResetTransientTimer(duration, () =>
+        ActivateTransientOrKeepExpanded(duration, _settings.DefaultVolumePriority, () =>
         {
             Log.Debug("VolumeWidget transient lifespan expired. Deactivating.");
             Deactivate();
         });
+    }
+
+    public override void OnExpand()
+    {
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
+        {
+            Log.Debug("VolumeWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     /// <summary>
@@ -196,9 +209,7 @@ public sealed class VolumeWidget : IslandWidgetBase
             _volumeController.ChangeVolume(step);
 
             // Re-activate immediately to reset transient grace timer in Orchestrator
-            var duration = GetTransientDuration();
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
-            ResetTransientTimer(duration);
+            ActivateTransientVolume(GetTransientDuration());
         }
         catch (Exception ex)
         {
@@ -217,9 +228,7 @@ public sealed class VolumeWidget : IslandWidgetBase
         {
             _volumeController.SetVolume(Math.Clamp(newVolume, 0f, 1f));
 
-            var duration = GetTransientDuration();
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
-            ResetTransientTimer(duration);
+            ActivateTransientVolume(GetTransientDuration());
         }
         catch (Exception ex)
         {
@@ -232,9 +241,7 @@ public sealed class VolumeWidget : IslandWidgetBase
         try
         {
             _volumeController.ToggleMute();
-            var duration = GetTransientDuration();
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultVolumePriority);
-            ResetTransientTimer(duration);
+            ActivateTransientVolume(GetTransientDuration());
         }
         catch (Exception ex)
         {

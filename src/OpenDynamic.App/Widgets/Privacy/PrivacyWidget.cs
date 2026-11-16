@@ -185,18 +185,27 @@ public sealed class PrivacyWidget : IslandWidgetBase
             Log.Information("PrivacyWidget transient alert triggered: Resource={Resource}, EventKind={EventKind}, Duration={Duration}s, Priority={Priority}",
                 alert.Resource, alert.EventKind, duration.TotalSeconds, priority);
 
-            Activate(transientDuration: duration, priorityOverride: priority);
-            ResetTransientTimer(duration);
+            ActivateTransientOrKeepExpanded(duration, priority, () =>
+            {
+                Log.Debug("PrivacyWidget transient lifespan expired. Deactivating.");
+                Deactivate();
+            });
         });
     }
 
-    private void ResetTransientTimer(TimeSpan duration)
+    public override void OnExpand()
     {
-        ResetTransientTimer(duration, () =>
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
         {
-            Log.Debug("PrivacyWidget transient lifespan expired. Deactivating.");
-            Deactivate();
-        });
+            Log.Debug("PrivacyWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     public override UserControl? CreateCompactView() => new PrivacyCompactView { DataContext = this };

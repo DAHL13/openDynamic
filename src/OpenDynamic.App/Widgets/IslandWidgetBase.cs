@@ -181,12 +181,66 @@ public abstract class IslandWidgetBase : ObservableObject, IIslandWidget
     {
     }
 
+    private bool _wasExpandedTransient;
+
+    protected bool IsExpandedTransientPaused =>
+        DisplayMode == WidgetDisplayMode.Expanded || _wasExpandedTransient;
+
     public virtual void OnExpand()
     {
     }
 
     public virtual void OnCollapse()
     {
+    }
+
+    /// <summary>
+    /// Pauses transient expiration while the user keeps a transient widget expanded.
+    /// </summary>
+    protected void PauseTransientTimerOnExpand()
+    {
+        StopTransientTimer();
+        IsTransient = false;
+        TransientDuration = null;
+        _wasExpandedTransient = true;
+    }
+
+    /// <summary>
+    /// Deactivates a transient widget when collapsing after user expansion.
+    /// </summary>
+    protected bool TryCompleteTransientExpansion()
+    {
+        if (!_wasExpandedTransient)
+        {
+            return false;
+        }
+
+        _wasExpandedTransient = false;
+        Deactivate();
+        return true;
+    }
+
+    /// <summary>
+    /// Activates a transient widget with its auto-close timer, or preserves the expanded state without auto-closing.
+    /// </summary>
+    protected void ActivateTransientOrKeepExpanded(TimeSpan duration, int? priorityOverride, Action onExpired)
+    {
+        if (IsExpandedTransientPaused)
+        {
+            Activate(transientDuration: null, priorityOverride: priorityOverride);
+            return;
+        }
+
+        Activate(transientDuration: duration, priorityOverride: priorityOverride);
+        ResetTransientTimer(duration, () =>
+        {
+            if (IsExpandedTransientPaused || !IsTransient)
+            {
+                return;
+            }
+
+            onExpired();
+        });
     }
 
     /// <summary>

@@ -152,18 +152,27 @@ public sealed class DeviceWidget : IslandWidgetBase
                 devEvent.Category, devEvent.Type, duration.TotalSeconds);
 
             // Activate transient notice with priority 60
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultDevicePriority);
-            ResetTransientTimer(duration);
+            ActivateTransientOrKeepExpanded(duration, _settings.DefaultDevicePriority, () =>
+            {
+                Log.Debug("DeviceWidget transient lifespan expired. Deactivating.");
+                Deactivate();
+            });
         });
     }
 
-    private void ResetTransientTimer(TimeSpan duration)
+    public override void OnExpand()
     {
-        ResetTransientTimer(duration, () =>
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
         {
-            Log.Debug("DeviceWidget transient lifespan expired. Deactivating.");
-            Deactivate();
-        });
+            Log.Debug("DeviceWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     public override UserControl? CreateCompactView() => new DeviceCompactView { DataContext = this };
