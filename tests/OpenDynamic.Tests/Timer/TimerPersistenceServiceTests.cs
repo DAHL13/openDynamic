@@ -86,4 +86,64 @@ public sealed class TimerPersistenceServiceTests : IDisposable
         service.Clear();
         Assert.False(File.Exists(_testFilePath));
     }
+
+    [Fact]
+    public void Restore_DoesNotDeletePersistedFilePrematurely()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var service = new TimerPersistenceService(_testFilePath);
+
+        var t1 = new TimerController(clock, id: "t1", label: "Work");
+        t1.Start(TimeSpan.FromMinutes(10));
+        service.Save([t1]);
+
+        var firstRestore = service.Restore(clock);
+        var secondRestore = service.Restore(clock);
+
+        Assert.True(File.Exists(_testFilePath));
+        Assert.Single(firstRestore.RestoredTimers);
+        Assert.Single(secondRestore.RestoredTimers);
+    }
+
+    [Fact]
+    public void Restore_WhenJsonCorrupt_BacksUpToBakAndReturnsEmpty()
+    {
+        var service = new TimerPersistenceService(_testFilePath);
+        File.WriteAllText(_testFilePath, "{ bad json ");
+
+        var result = service.Restore();
+
+        Assert.Empty(result.RestoredTimers);
+        Assert.Empty(result.ExpiredWhileClosed);
+        Assert.True(File.Exists(_testFilePath + ".bak"));
+        Assert.False(File.Exists(_testFilePath));
+    }
+
+    [Fact]
+    public void Restore_FiltersInvalidEntriesDuplicatesAndCapsAtMaxTimers()
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var clock = new FakeTimeProvider(now);
+        var service = new TimerPersistenceService(_testFilePath);
+
+        string json = """
+        [
+          { "Id": "", "Label": "NoId", "State": "Paused", "TotalDurationSeconds": 60, "RemainingSeconds": 30 },
+          { "Id": "neg", "Label": "NegDur", "State": "Paused", "TotalDurationSeconds": -10, "RemainingSeconds": 30 },
+          { "Id": "dup", "Label": "First", "State": "Paused", "TotalDurationSeconds": 60, "RemainingSeconds": 30 },
+          { "Id": "dup", "Label": "Duplicate", "State": "Paused", "TotalDurationSeconds": 60, "RemainingSeconds": 30 },
+          { "Id": "r2", "Label": "R2", "State": "Running", "TargetEndTimeUtc": "2026-01-01T12:10:00Z", "TotalDurationSeconds": 600 },
+          { "Id": "r3", "Label": "R3", "State": "Paused", "TotalDurationSeconds": 120, "RemainingSeconds": 60 },
+          { "Id": "r4", "Label": "R4", "State": "Paused", "TotalDurationSeconds": 120, "RemainingSeconds": 60 },
+          { "Id": "r5", "Label": "R5", "State": "Paused", "TotalDurationSeconds": 120, "RemainingSeconds": 60 },
+          { "Id": "r6", "Label": "Overflow", "State": "Paused", "TotalDurationSeconds": 120, "RemainingSeconds": 60 }
+        ]
+        """;
+        File.WriteAllText(_testFilePath, json);
+
+        var result = service.Restore(clock);
+
+        Assert.Equal(5, result.RestoredTimers.Count);
+        Assert.Equal(["dup", "r2", "r3", "r4", "r5"], result.RestoredTimers.Select(r => r.Id));
+    }
 }

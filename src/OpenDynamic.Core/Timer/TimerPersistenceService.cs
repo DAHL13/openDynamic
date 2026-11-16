@@ -110,7 +110,13 @@ public sealed class TimerPersistenceService : ITimerPersistenceService
 
                 string json = JsonSerializer.Serialize(list, _jsonOptions);
                 string tempFile = _filePath + ".tmp";
-                File.WriteAllText(tempFile, json);
+                using (var fs = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None))
+                using (var writer = new StreamWriter(fs, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+                {
+                    writer.Write(json);
+                    writer.Flush();
+                    fs.Flush(flushToDisk: true);
+                }
                 File.Move(tempFile, _filePath, overwrite: true);
             }
             catch (Exception ex)
@@ -142,8 +148,26 @@ public sealed class TimerPersistenceService : ITimerPersistenceService
 
                 if (records != null)
                 {
+                    var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                     foreach (var record in records)
                     {
+                        if (record == null ||
+                            string.IsNullOrWhiteSpace(record.Id) ||
+                            !seenIds.Add(record.Id) ||
+                            double.IsNaN(record.TotalDurationSeconds) ||
+                            double.IsInfinity(record.TotalDurationSeconds) ||
+                            record.TotalDurationSeconds <= 0)
+                        {
+                            continue;
+                        }
+
+                        if (!Enum.IsDefined(typeof(TimerMode), record.Mode) ||
+                            !Enum.IsDefined(typeof(TimerState), record.State))
+                        {
+                            continue;
+                        }
+
                         if (record.State == TimerState.Running && record.TargetEndTimeUtc.HasValue)
                         {
                             if (record.TargetEndTimeUtc.Value > now)
@@ -157,25 +181,43 @@ public sealed class TimerPersistenceService : ITimerPersistenceService
                                 expired.Add(record);
                             }
                         }
-                        else if (record.State == TimerState.Paused)
+                        else if (record.State == TimerState.Paused &&
+                                 !double.IsNaN(record.RemainingSeconds) &&
+                                 !double.IsInfinity(record.RemainingSeconds) &&
+                                 record.RemainingSeconds > 0)
                         {
                             restored.Add(record);
                         }
+
+                        if (restored.Count >= TimerCollection.DefaultMaxTimers)
+                        {
+                            break;
+                        }
                     }
                 }
-
-                // Clean file or save remaining restored
-                if (File.Exists(_filePath))
-                {
-                    File.Delete(_filePath);
-                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is JsonException or FormatException or IOException or NotSupportedException or UnauthorizedAccessException)
             {
-                _logger?.Invoke("Could not restore persisted timers from disk.", ex);
+                _logger?.Invoke("Could not restore persisted timers from disk. Backing up corrupt file to .bak.", ex);
+                BackupCorruptFile();
             }
 
             return new TimerRestoreResult(restored, expired);
+        }
+    }
+
+    private void BackupCorruptFile()
+    {
+        try
+        {
+            if (File.Exists(_filePath))
+            {
+                File.Move(_filePath, _filePath + ".bak", overwrite: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.Invoke("Could not back up corrupt persisted timers file.", ex);
         }
     }
 

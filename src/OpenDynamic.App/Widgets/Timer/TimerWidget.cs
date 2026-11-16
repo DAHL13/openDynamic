@@ -606,6 +606,9 @@ public sealed class TimerWidget : IslandWidgetBase
                 Priority = _settings.DefaultTimerPriority;
                 _timingCoordinator.EvaluateTimerState();
             }
+
+            // Re-persist active/paused timers after restoration (removes already-expired records cleanly)
+            _persistenceService.Save(_timerCollection.Timers);
         }
         catch (Exception ex)
         {
