@@ -32,4 +32,10 @@ public partial class VolumeExpandedView : UserControl
             }
         }
     }
+
+    private void OnVolumeSliderMouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        // Prevent the outer IslandWindow MouseLeftButtonUp handler from collapsing the widget after slider interaction.
+        e.Handled = true;
+    }
 }

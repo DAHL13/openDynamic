@@ -155,6 +155,8 @@
                     Cursor="Hand"
                     MouseLeftButtonDown="OnProgressTrackClicked"
                     MouseMove="OnProgressTrackMouseMove"
+                    MouseLeftButtonUp="OnProgressTrackMouseUp"
+                    LostMouseCapture="OnProgressTrackLostMouseCapture"
                     AutomationProperties.Name="Progreso de reproducción"
                     AutomationProperties.HelpText="Haz clic o arrastra para cambiar la posición de reproducción">
                 <Grid Height="4" VerticalAlignment="Center">

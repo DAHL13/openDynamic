@@ -50,11 +50,16 @@
         </Grid>
 
         <!-- Center: Interactive Slider / Bar -->
-        <Grid Grid.Row="1" VerticalAlignment="Center" Margin="0,4,0,8">
+        <Grid Grid.Row="1"
+              VerticalAlignment="Center"
+              Margin="0,4,0,8"
+              Background="Transparent"
+              MouseLeftButtonUp="OnVolumeSliderMouseLeftButtonUp">
             <Slider Minimum="0"
                     Maximum="100"
                     Value="{Binding Percentage, Mode=OneWay}"
                     ValueChanged="OnSliderValueChanged"
+                    MouseLeftButtonUp="OnVolumeSliderMouseLeftButtonUp"
                     IsMoveToPointEnabled="True"
                     Focusable="False"
                     Cursor="Hand"
