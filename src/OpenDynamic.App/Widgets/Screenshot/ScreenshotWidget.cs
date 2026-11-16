@@ -45,6 +45,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     private bool _isShowingHistory;
     private int _trashConfirmationStep;
     private bool _isPointerHovering;
+    private bool _wasExpanded;
 
     public override string Id => WidgetId;
 
@@ -555,14 +556,35 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
     public override void SetDisplayState(WidgetDisplayMode mode, bool isVisible)
     {
+        bool wasExpanded = _wasExpanded || DisplayMode == WidgetDisplayMode.Expanded;
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == WidgetDisplayMode.Expanded)
+        if (mode == WidgetDisplayMode.Expanded && isVisible)
         {
             _transientTimer?.Stop();
             _transientTimer = null;
             IsTransient = false;
             TransientDuration = null;
+            _wasExpanded = true;
+        }
+        else if (wasExpanded && _wasExpanded && (!isVisible || mode != WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            TrashConfirmationStep = 0;
+            FeedbackMessage = null;
+            _feedbackTimer?.Stop();
+            _feedbackTimer = null;
+            _isPointerHovering = false;
+            CurrentThumbnail = null;
+
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
+        }
+        else if (!isVisible && !IsActive && _currentThumbnail != null)
+        {
+            CurrentThumbnail = null;
         }
     }
 
@@ -574,6 +596,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
         _transientTimer = null;
         IsTransient = false;
         TransientDuration = null;
+        _wasExpanded = true;
         TrashConfirmationStep = 0;
 
         OnPropertyChanged(nameof(ShowThumbnailSetting));
@@ -610,6 +633,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     public override void OnCollapse()
     {
         base.OnCollapse();
+        _wasExpanded = false;
 
         TrashConfirmationStep = 0;
         FeedbackMessage = null;

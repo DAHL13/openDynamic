@@ -26,6 +26,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
 
     private DispatcherTimer? _transientTimer;
     private DispatcherTimer? _feedbackTimer;
+    private bool _wasExpanded;
 
     // Observable UI properties
     private ClipboardItemKind _currentKind = ClipboardItemKind.Text;
@@ -237,15 +238,28 @@ public sealed class ClipboardWidget : IslandWidgetBase
 
     public override void SetDisplayState(OpenDynamic.Core.Widgets.WidgetDisplayMode mode, bool isVisible)
     {
+        bool wasExpanded = _wasExpanded || DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded;
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded)
+        if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded && isVisible)
         {
             // Immediately stop any transient timer and pause transient status while expanded
             _transientTimer?.Stop();
             _transientTimer = null;
             IsTransient = false;
             TransientDuration = null;
+            _wasExpanded = true;
+        }
+        else if (wasExpanded && _wasExpanded && (!isVisible || mode != OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            FeedbackMessage = null;
+            _feedbackTimer?.Stop();
+            _feedbackTimer = null;
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
         }
     }
 
@@ -260,6 +274,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
         // 2. Pause transient status while expanded so PriorityResolver does not discard the widget
         IsTransient = false;
         TransientDuration = null;
+        _wasExpanded = true;
 
         // 3. Refresh items in memory
         RefreshRecentItems();
@@ -268,6 +283,7 @@ public sealed class ClipboardWidget : IslandWidgetBase
     public override void OnCollapse()
     {
         base.OnCollapse();
+        _wasExpanded = false;
         FeedbackMessage = null;
         _feedbackTimer?.Stop();
         _feedbackTimer = null;
