@@ -17,6 +17,11 @@ namespace OpenDynamic.App.Services;
 /// </summary>
 public sealed class DeviceService : IDisposable
 {
+    private const string AepBluetoothCodMajorProperty = "System.Devices.Aep.Bluetooth.Cod.Major";
+    private const string AepBluetoothCodMajorLegacyProperty = "System.Devices.Aep.Bluetooth.Cod.MajorDeviceClass";
+    private const string AepBluetoothBatteryProperty = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+    private const string AepBluetoothBatteryLegacyProperty = "System.Devices.BatteryLevel";
+
     private record CachedBluetoothDevice(string Name, DeviceCategory Category, bool? IsConnected, uint? MajorClass, int? BatteryPercent);
 
     private readonly object _syncLock = new();
@@ -424,13 +429,14 @@ public sealed class DeviceService : IDisposable
                     {
                         "System.Devices.Aep.IsConnected",
                         "System.Devices.Aep.Category",
-                        "System.Devices.Aep.Bluetooth.Cod.MajorDeviceClass",
-                        "System.Devices.BatteryLevel"
+                        AepBluetoothCodMajorProperty,
+                        AepBluetoothBatteryProperty
                     },
                     DeviceInformationKind.AssociationEndpoint);
             }
-            catch (ArgumentException)
+            catch (Exception ex) when (ex is ArgumentException or COMException)
             {
+                Log.Debug(ex, "Bluetooth AEP optional properties rejected by Windows schema; falling back to IsConnected only.");
                 _bluetoothWatcher = DeviceInformation.CreateWatcher(
                     aqs,
                     new[] { "System.Devices.Aep.IsConnected" },
@@ -577,7 +583,8 @@ public sealed class DeviceService : IDisposable
                 isConnectedVal == null)
             {
                 // IsConnected did not change in this update; might be a battery level update
-                if (update.Properties.ContainsKey("System.Devices.BatteryLevel"))
+                if (update.Properties.ContainsKey(AepBluetoothBatteryProperty) ||
+                    update.Properties.ContainsKey(AepBluetoothBatteryLegacyProperty))
                 {
                     int? newBattery = TryExtractBattery(update.Properties);
                     lock (_syncLock)
@@ -687,7 +694,9 @@ public sealed class DeviceService : IDisposable
     {
         try
         {
-            if (properties.TryGetValue("System.Devices.Aep.Bluetooth.Cod.MajorDeviceClass", out var val) && val != null)
+            if ((properties.TryGetValue(AepBluetoothCodMajorProperty, out var val) ||
+                 properties.TryGetValue(AepBluetoothCodMajorLegacyProperty, out val)) &&
+                val != null)
             {
                 return Convert.ToUInt32(val);
             }
@@ -703,7 +712,9 @@ public sealed class DeviceService : IDisposable
     {
         try
         {
-            if (properties.TryGetValue("System.Devices.BatteryLevel", out var batVal) && batVal != null)
+            if ((properties.TryGetValue(AepBluetoothBatteryProperty, out var batVal) ||
+                 properties.TryGetValue(AepBluetoothBatteryLegacyProperty, out batVal)) &&
+                batVal != null)
             {
                 int level = Convert.ToInt32(batVal);
                 if (level >= 0 && level <= 100)
