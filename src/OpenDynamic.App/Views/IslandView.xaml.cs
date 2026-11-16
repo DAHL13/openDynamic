@@ -222,12 +222,13 @@ public partial class IslandView : UserControl
     /// Updates the satellite capsule layout, dimensions, and child presentation.
     /// Satellite height is strictly locked at 36 DIP (SatelliteDiameter), completely decoupled
     /// from the main notch animations (Expanded ~160 DIP, Compact 36 DIP).
-    /// In Split mode with privacy indicators active, dynamically widens to 56 DIP to place dots
-    /// to the right of the secondary widget (CPU/Timer) with zero overlap.
+    /// In Split mode with privacy indicators active, dynamically widens to 52 DIP (1 dot) or 62 DIP (2 dots) to place dots
+    /// to the right of the secondary widget (CPU/Timer) with zero overlap or clipping.
     /// </summary>
     private void UpdateSatelliteLayout()
     {
         bool hasActivePrivacy = _isCameraActive || _isMicrophoneActive;
+        bool hasBothPrivacyIndicators = _isCameraActive && _isMicrophoneActive;
         bool isSplitMode = _currentState == IslandState.Split && _hasSecondarySplitView;
 
         if (hasActivePrivacy || isSplitMode)
@@ -255,12 +256,13 @@ public partial class IslandView : UserControl
 
                 if (hasActivePrivacy)
                 {
-                    // Coexistence: widen satellite to 56 DIP to place dots to the right of secondary view without overlap
-                    SatelliteBorder.Width = 56.0;
+                    // Coexistence: 36 DIP secondary view + (10 DIP per dot) + 4 DIP right margin + 2 DIP border.
+                    double satWidth = hasBothPrivacyIndicators ? 62.0 : 52.0;
+                    SatelliteBorder.Width = satWidth;
                     PrivacySatellitePanel.Visibility = Visibility.Visible;
                     PrivacySatellitePanel.Margin = new Thickness(0, 0, 4, 0);
 
-                    double innerSatWidth = 54.0;
+                    double innerSatWidth = satWidth - 2.0;
                     SecondaryContentContainer.Clip = CreateNotchClipGeometry(innerSatWidth, 35.0, 13.0);
                 }
                 else
