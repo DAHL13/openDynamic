@@ -85,7 +85,7 @@ public sealed class StopwatchWidget : IslandWidgetBase
         _controller.LapRecorded += OnControllerLapRecorded;
 
         // Register with shared UI timer coordinator
-        _timingCoordinator.RegisterStopwatchWidget(() => IsActive, RefreshFromTick);
+        _timingCoordinator.RegisterStopwatchWidget(() => IsActive && IsVisibleOnIsland, RefreshFromTick);
     }
 
     public override void Initialize()
@@ -164,6 +164,20 @@ public sealed class StopwatchWidget : IslandWidgetBase
         UpdatePresentation();
     }
 
+    public override void SetDisplayState(WidgetDisplayMode mode, bool isVisible)
+    {
+        bool wasVisible = IsVisibleOnIsland;
+        base.SetDisplayState(mode, isVisible);
+
+        if (isVisible && !wasVisible && _controller.State == StopwatchState.Running)
+        {
+            _controller.UpdateTick();
+            UpdatePresentation();
+        }
+
+        _timingCoordinator.EvaluateTimerState();
+    }
+
     private void OnControllerTick(object? sender, StopwatchSnapshot snapshot)
     {
         UpdatePresentation();
@@ -223,6 +237,7 @@ public sealed class StopwatchWidget : IslandWidgetBase
         {
             _controller.Tick -= OnControllerTick;
             _controller.LapRecorded -= OnControllerLapRecorded;
+            _timingCoordinator.UnregisterStopwatchWidget();
         }
 
         base.Dispose(disposing);

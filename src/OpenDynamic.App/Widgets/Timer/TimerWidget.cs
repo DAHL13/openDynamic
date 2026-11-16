@@ -243,7 +243,7 @@ public sealed class TimerWidget : IslandWidgetBase
         _alertTimer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher);
         _alertTimer.Tick += OnAlertTimerTick;
 
-        _timingCoordinator.RegisterTimerWidget(() => IsActive, RefreshFromTick);
+        _timingCoordinator.RegisterTimerWidget(() => IsActive && IsVisibleOnIsland, RefreshFromTick);
 
         WeakReferenceMessenger.Default.Register<MotionProfileChangedMessage>(this, (_, msg) =>
         {
@@ -442,6 +442,22 @@ public sealed class TimerWidget : IslandWidgetBase
     public void RefreshFromTick()
     {
         UpdatePresentation();
+    }
+
+    public override void SetDisplayState(WidgetDisplayMode mode, bool isVisible)
+    {
+        bool wasVisible = IsVisibleOnIsland;
+        base.SetDisplayState(mode, isVisible);
+
+        if (_isDisposed) return;
+
+        if (isVisible && !wasVisible && _timerCollection.AnyRunning)
+        {
+            _timerCollection.UpdateTick();
+            UpdatePresentation();
+        }
+
+        _timingCoordinator.EvaluateTimerState();
     }
 
     private void DispatchToUi(Action action)
@@ -710,6 +726,8 @@ public sealed class TimerWidget : IslandWidgetBase
             _timerCollection.Tick -= OnCollectionTick;
             _timerCollection.AlertTriggered -= OnCollectionAlertTriggered;
             _timerCollection.TimersChanged -= OnCollectionTimersChanged;
+            _timingCoordinator.UnregisterTimerWidget();
+            WeakReferenceMessenger.Default.UnregisterAll(this);
         }
 
         base.Dispose(disposing);
