@@ -848,14 +848,24 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnBatteryLowThresholdPercentChanged(int value)
     {
-        _settings.BatteryLowThresholdPercent = value;
+        int clamped = Math.Max(value, _settings.BatteryCriticalThresholdPercent + 1);
+        _settings.BatteryLowThresholdPercent = clamped;
         _settingsService.SaveDebounced();
+        if (clamped != value)
+        {
+            BatteryLowThresholdPercent = clamped;
+        }
     }
 
     partial void OnBatteryCriticalThresholdPercentChanged(int value)
     {
-        _settings.BatteryCriticalThresholdPercent = value;
+        int clamped = Math.Min(value, _settings.BatteryLowThresholdPercent - 1);
+        _settings.BatteryCriticalThresholdPercent = clamped;
         _settingsService.SaveDebounced();
+        if (clamped != value)
+        {
+            BatteryCriticalThresholdPercent = clamped;
+        }
     }
 
     partial void OnEnableEnergySaverAlertsChanged(bool value)
@@ -1557,6 +1567,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         EnableMediaWidget = _settings.EnableMediaWidget;
         DefaultMediaPriority = _settings.DefaultMediaPriority;
         MediaPauseGracePeriodSeconds = _settings.MediaPauseGracePeriodSeconds;
+        EnableDynamicMediaColor = _settings.EnableDynamicMediaColor;
+        EnableMediaGestures = _settings.EnableMediaGestures;
+        MediaGestureSensitivity = _settings.MediaGestureSensitivity;
         VisualizerMode = _settings.VisualizerMode;
         OnPropertyChanged(nameof(SelectedVisualizerModeOption));
         OnPropertyChanged(nameof(IsReactiveVisualizerEnabled));

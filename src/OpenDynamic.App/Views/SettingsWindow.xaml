@@ -491,7 +491,11 @@
                                         <TextBlock Text="Monitoreo de GPU (Experimental)" FontSize="12" Foreground="#CBD5E1"/>
                                         <TextBlock Text="Usa contadores de rendimiento de Windows (requiere más recursos)." Style="{StaticResource SettingDesc}"/>
                                     </StackPanel>
-                                    <CheckBox IsChecked="{Binding EnableGpuMonitoring}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <CheckBox IsChecked="{Binding EnableGpuMonitoring}"
+                                              IsEnabled="{Binding EnableHardwareMonitoring}"
+                                              AutomationProperties.Name="Monitoreo de GPU (Experimental)"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
