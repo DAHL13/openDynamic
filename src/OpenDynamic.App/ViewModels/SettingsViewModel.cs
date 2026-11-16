@@ -63,6 +63,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IHotkeyService _hotkeyService;
     private readonly IAutostartService _autostartService;
     private readonly Func<IslandWindow>? _getIslandWindow;
+    private bool _suppressMonitorSave;
     private readonly NetworkService? _networkService;
     private readonly DeviceService? _deviceService;
     private readonly ITimerCollection? _timerCollection;
@@ -673,6 +674,11 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnTargetMonitorIndexChanged(int value)
     {
+        if (value < 0 || _suppressMonitorSave)
+        {
+            return;
+        }
+
         _settings.TargetMonitorIndex = value;
         _settingsService.SaveDebounced();
         ApplyPositionLive();
@@ -1450,16 +1456,30 @@ public partial class SettingsViewModel : ObservableObject
     public void RefreshMonitors()
     {
         var monitorNames = WindowPositioner.GetAvailableMonitorNames();
-        AvailableMonitors.Clear();
-        foreach (var name in monitorNames)
-        {
-            AvailableMonitors.Add(name);
-        }
+        int desiredMonitorIndex = _settings.TargetMonitorIndex;
+        int clampedIndex = Math.Clamp(desiredMonitorIndex, 0, Math.Max(0, monitorNames.Count - 1));
 
-        int clampedIndex = Math.Clamp(_settings.TargetMonitorIndex, 0, Math.Max(0, monitorNames.Count - 1));
-        if (TargetMonitorIndex != clampedIndex)
+        bool prevSuppress = _suppressMonitorSave;
+        _suppressMonitorSave = true;
+        try
         {
-            TargetMonitorIndex = clampedIndex;
+            if (!AvailableMonitors.SequenceEqual(monitorNames))
+            {
+                AvailableMonitors.Clear();
+                foreach (var name in monitorNames)
+                {
+                    AvailableMonitors.Add(name);
+                }
+            }
+
+            if (TargetMonitorIndex != clampedIndex)
+            {
+                TargetMonitorIndex = clampedIndex;
+            }
+        }
+        finally
+        {
+            _suppressMonitorSave = prevSuppress;
         }
     }
 
