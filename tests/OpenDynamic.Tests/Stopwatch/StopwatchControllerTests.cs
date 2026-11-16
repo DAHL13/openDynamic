@@ -192,4 +192,13 @@ public sealed class StopwatchControllerTests
         var formatted = StopwatchController.FormatStandard(TimeSpan.FromMilliseconds(milliseconds));
         Assert.Equal(expected, formatted);
     }
+
+    [Fact]
+    public void FormatElapsed_LargeDurationOverIntMaxSeconds_DoesNotOverflow()
+    {
+        var veryLarge = TimeSpan.FromDays(30_000);
+        string formatted = StopwatchController.FormatElapsed(veryLarge);
+
+        Assert.Equal("720000:00:00", formatted);
+    }
 }

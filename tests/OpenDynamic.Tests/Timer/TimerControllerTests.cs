@@ -244,4 +244,14 @@ public sealed class TimerControllerTests
         Assert.Equal(TimeSpan.FromMinutes(4), controller.RemainingTime);
         Assert.Equal(0.6, controller.CurrentSnapshot.ProgressRatio, precision: 3);
     }
+
+    [Fact]
+    public void FormatTime_LargeDurationOverIntMaxSeconds_DoesNotOverflow()
+    {
+        // int.MaxValue seconds is ~24,855 days; 30,000 days exceeds int32
+        var veryLarge = TimeSpan.FromDays(30_000);
+        string formatted = TimerController.FormatTime(veryLarge);
+
+        Assert.Equal("720000:00:00", formatted);
+    }
 }
