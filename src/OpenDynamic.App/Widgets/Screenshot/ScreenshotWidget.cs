@@ -403,9 +403,10 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            string normalizedPath = Path.GetFullPath(entry.FilePath);
+            using var _ = Process.Start(new ProcessStartInfo
             {
-                FileName = entry.FilePath,
+                FileName = normalizedPath,
                 UseShellExecute = true
             });
             Log.Information("Opened screenshot in default viewer (Ext={Extension}).", entry.Extension);
@@ -430,12 +431,13 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            if (!NativeMethods.RevealFileInExplorer(entry.FilePath))
             {
-                FileName = "explorer.exe",
-                Arguments = $"/select,\"{entry.FilePath}\"",
-                UseShellExecute = true
-            });
+                Log.Warning("Failed to reveal screenshot in File Explorer via Shell API.");
+                ShowFeedback("Error al abrir carpeta", collapseOnFinish: false);
+                return;
+            }
+
             Log.Information("Revealed screenshot in File Explorer (Ext={Extension}).", entry.Extension);
             ShowFeedback("Mostrando en carpeta", collapseOnFinish: true);
         }
