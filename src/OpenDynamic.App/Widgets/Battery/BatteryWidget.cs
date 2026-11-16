@@ -200,13 +200,21 @@ public sealed class BatteryWidget : IslandWidgetBase
     {
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded)
+        if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded && isVisible)
         {
             _transientTimer?.Stop();
             _transientTimer = null;
             IsTransient = false;
             TransientDuration = null;
             _wasExpanded = true;
+        }
+        else if (_wasExpanded && (!isVisible || mode != OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
         }
     }
 

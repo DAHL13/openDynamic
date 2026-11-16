@@ -130,7 +130,7 @@ public sealed class EnergySaverWidget : IslandWidgetBase
     {
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == WidgetDisplayMode.Expanded)
+        if (mode == WidgetDisplayMode.Expanded && isVisible)
         {
             // Immediately stop any transient timer and pause transient status while expanded
             _transientTimer?.Stop();
@@ -138,6 +138,14 @@ public sealed class EnergySaverWidget : IslandWidgetBase
             IsTransient = false;
             TransientDuration = null;
             _wasExpanded = true;
+        }
+        else if (_wasExpanded && (!isVisible || mode != WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
         }
     }
 
