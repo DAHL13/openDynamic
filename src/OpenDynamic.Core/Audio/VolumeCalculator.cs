@@ -11,7 +11,7 @@ public static class VolumeCalculator
     /// </summary>
     public static float Normalize(float rawLevel)
     {
-        if (float.IsNaN(rawLevel) || rawLevel <= 0.0f)
+        if (!float.IsFinite(rawLevel) || rawLevel <= 0.0f)
         {
             return 0.0f;
         }
@@ -34,7 +34,7 @@ public static class VolumeCalculator
     /// <returns>New clamped normalized volume level.</returns>
     public static float CalculateLevelStep(float currentLevel, int scrollDelta, float step = 0.02f)
     {
-        if (scrollDelta == 0)
+        if (scrollDelta == 0 || !float.IsFinite(step) || step <= 0.0f)
         {
             return Normalize(currentLevel);
         }
@@ -47,7 +47,7 @@ public static class VolumeCalculator
         }
 
         float delta = notches * step;
-        return Normalize(currentLevel + delta);
+        return Normalize(Normalize(currentLevel) + delta);
     }
 
     /// <summary>
@@ -63,7 +63,7 @@ public static class VolumeCalculator
     /// </summary>
     public static VolumeIconType GetVolumeIconType(float level, bool isMuted)
     {
-        if (isMuted || level <= 0.001f)
+        if (isMuted || !float.IsFinite(level) || level <= 0.001f)
         {
             return VolumeIconType.Muted;
         }

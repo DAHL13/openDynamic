@@ -130,4 +130,21 @@ public class SwipeGestureDetectorTests
         detector.Reset();
         Assert.Equal(0.0, detector.AccumulatedDelta);
     }
+
+    [Fact]
+    public void ProcessDeltas_NonFiniteInputsAndInvalidThreshold_AreSafelyIgnoredOrNormalized()
+    {
+        var detector = new SwipeGestureDetector(new FakeTimeProvider(), threshold: double.NaN);
+        Assert.Equal(SwipeGestureDetector.DefaultWheelThreshold, detector.Threshold);
+
+        detector.Threshold = -50.0;
+        Assert.Equal(SwipeGestureDetector.DefaultWheelThreshold, detector.Threshold);
+
+        detector.ProcessWheelDelta(40.0);
+        Assert.Equal(SwipeGestureAction.None, detector.ProcessWheelDelta(double.NaN));
+        Assert.Equal(SwipeGestureAction.None, detector.ProcessWheelDelta(double.PositiveInfinity));
+        Assert.Equal(SwipeGestureAction.None, detector.ProcessDragDelta(double.NaN));
+        Assert.Equal(SwipeGestureAction.None, detector.ProcessDragDelta(double.NegativeInfinity));
+        Assert.Equal(40.0, detector.AccumulatedDelta);
+    }
 }

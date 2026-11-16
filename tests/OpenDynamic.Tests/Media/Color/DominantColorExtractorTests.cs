@@ -123,6 +123,19 @@ public class DominantColorExtractorTests
         Assert.Null(DominantColorExtractor.ExtractDominantColor(ReadOnlySpan<byte>.Empty, 0, 0));
         Assert.Null(DominantColorExtractor.ExtractDominantColor(new byte[16], -1, 4));
     }
+
+    [Fact]
+    public void ExtractDominantColor_NonPositiveSampleSize_FallsBackSafelyWithoutDivideByZero()
+    {
+        // 1x1 bright red BGRA pixel
+        byte[] pixel = [0, 0, 220, 255];
+
+        var resultZero = DominantColorExtractor.ExtractDominantColor(pixel, 1, 1, targetSampleSize: 0);
+        var resultNegative = DominantColorExtractor.ExtractDominantColor(pixel, 1, 1, targetSampleSize: -8);
+
+        Assert.NotNull(resultZero);
+        Assert.NotNull(resultNegative);
+    }
 }
 
 public class AccentColorAdjusterTests

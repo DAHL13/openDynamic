@@ -19,9 +19,9 @@ public static class IslandPositionCalculator
     /// <param name="monitorArea">The physical pixel bounds of the target monitor or work area.</param>
     /// <param name="dpi">The target display DPI and scale factor.</param>
     /// <param name="windowDimensions">The logical window dimensions in DIP (defaults to 640x240 DIP).</param>
-    /// <param name="topMarginDip">The top margin in DIP (defaults to 8 DIP).</param>
+    /// <param name="topMarginDip">The top margin in DIP (defaults to 0 DIP).</param>
     /// <returns>A <see cref="CalculatedWindowPlacement"/> with physical screen coordinates and dimensions.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown if window dimensions are non-positive or DPI is non-positive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown if dimensions, DPI, or offsets are non-finite or out of range.</exception>
     public static CalculatedWindowPlacement CalculatePlacement(
         MonitorArea monitorArea,
         DisplayDpi dpi,
@@ -31,19 +31,29 @@ public static class IslandPositionCalculator
     {
         var dimensions = windowDimensions ?? WindowDimensions.DefaultIsland;
 
-        if (dimensions.WidthDip <= 0)
+        if (!double.IsFinite(dimensions.WidthDip) || dimensions.WidthDip <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(windowDimensions), "Window width must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(windowDimensions), "Window width must be finite and greater than zero.");
         }
 
-        if (dimensions.HeightDip <= 0)
+        if (!double.IsFinite(dimensions.HeightDip) || dimensions.HeightDip <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(windowDimensions), "Window height must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(windowDimensions), "Window height must be finite and greater than zero.");
         }
 
-        if (dpi.DpiX <= 0 || dpi.DpiY <= 0)
+        if (!double.IsFinite(dpi.DpiX) || dpi.DpiX <= 0 || !double.IsFinite(dpi.DpiY) || dpi.DpiY <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(dpi), "DPI values must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(dpi), "DPI values must be finite and greater than zero.");
+        }
+
+        if (!double.IsFinite(topMarginDip))
+        {
+            throw new ArgumentOutOfRangeException(nameof(topMarginDip), "Top margin must be finite.");
+        }
+
+        if (!double.IsFinite(offsetXDip))
+        {
+            throw new ArgumentOutOfRangeException(nameof(offsetXDip), "Horizontal offset must be finite.");
         }
 
         int physicalWidth = (int)Math.Round(dimensions.WidthDip * dpi.ScaleX, MidpointRounding.AwayFromZero);
@@ -72,7 +82,10 @@ public static class IslandPositionCalculator
         double capsuleWidthDip = 200.0,
         double sensorHeightDip = 28.0)
     {
-        if (windowWidthDip <= 0 || capsuleWidthDip <= 0 || sensorHeightDip <= 0)
+        if (!double.IsFinite(windowWidthDip) || windowWidthDip <= 0
+            || !double.IsFinite(capsuleWidthDip) || capsuleWidthDip <= 0
+            || !double.IsFinite(sensorHeightDip) || sensorHeightDip <= 0
+            || !double.IsFinite(mouseXDip) || !double.IsFinite(mouseYDip))
         {
             return false;
         }
