@@ -22,14 +22,77 @@ jobs:
       with:
         dotnet-version: '10.x'
 
+    - name: Validate tag version and resolve release notes
+      id: metadata
+      shell: pwsh
+      run: |
+        $tag = "${{ github.ref_name }}"
+        if ($tag -match '^v(\d+\.\d+\.\d+)$') {
+          $tagVersion = $Matches[1]
+
+          [xml]$props = Get-Content -Path "Directory.Build.props" -Raw
+          $projVersion = $props.Project.PropertyGroup.Version.Trim()
+          if ($projVersion -ne $tagVersion) {
+            Write-Error "Version mismatch: tag '$tag' != Directory.Build.props Version '$projVersion'."
+            exit 1
+          }
+
+          $issContent = Get-Content -Path "installer/setup.iss" -Raw
+          if ($issContent -notmatch [regex]::Escape("#define MyAppVersion `"$tagVersion`"")) {
+            Write-Error "Version mismatch: installer/setup.iss MyAppVersion does not match '$tagVersion'."
+            exit 1
+          }
+
+          [xml]$manifest = Get-Content -Path "src/OpenDynamic.App/app.manifest" -Raw
+          $manifestVersion = $manifest.assembly.assemblyIdentity.version
+          if ($manifestVersion -ne "$tagVersion.0") {
+            Write-Error "Version mismatch: src/OpenDynamic.App/app.manifest version '$manifestVersion' != '$tagVersion.0'."
+            exit 1
+          }
+
+          $candidateNotes = "docs/release-notes-$tagVersion.md"
+          if (Test-Path $candidateNotes) {
+            "body_path=$candidateNotes" >> $env:GITHUB_OUTPUT
+          } else {
+            "body_path=" >> $env:GITHUB_OUTPUT
+          }
+
+          Write-Host "Validated release metadata for v$tagVersion."
+        } else {
+          "body_path=" >> $env:GITHUB_OUTPUT
+        }
+
     - name: Restore dependencies
       run: dotnet restore openDynamic.sln
+
+    - name: Verify code formatting (.editorconfig)
+      run: dotnet format openDynamic.sln --verify-no-changes --no-restore
 
     - name: Build solution (Release - TreatWarningsAsErrors)
       run: dotnet build openDynamic.sln -c Release --no-restore
 
     - name: Run unit test suite
       run: dotnet test openDynamic.sln -c Release --no-build --verbosity normal
+
+    - name: Verify no Antigravity remnants in src and tests
+      shell: pwsh
+      run: |
+        $remnants = git grep -n -i -E "antigravity|AgentApproval|OpenDynamic\.Hook|approval-rules|openDynamic-agent|hooks\.json" -- src/ tests/
+        if ($LASTEXITCODE -eq 0 -or $remnants) {
+          Write-Error "Found Antigravity remnants in src/ or tests/:`n$remnants"
+          exit 1
+        }
+        if ($LASTEXITCODE -gt 1) {
+          Write-Error "git grep failed with exit code $LASTEXITCODE"
+          exit $LASTEXITCODE
+        }
+        Write-Host "Verified: 0 Antigravity remnants found in src/ and tests/."
+        exit 0
+
+    - name: Clean previous release artifacts
+      shell: pwsh
+      run: |
+        Remove-Item -Path publish, installer\Output, openDynamic-portable-win-x64.zip, SHA256SUMS.txt -Recurse -Force -ErrorAction SilentlyContinue
 
     - name: Publish OpenDynamic.App (ReadyToRun)
       run: >
@@ -52,13 +115,36 @@ jobs:
     - name: Install Inno Setup
       shell: pwsh
       run: |
-        choco install innosetup --no-progress
-        echo "C:\Program Files (x86)\Inno Setup 6" >> $env:GITHUB_PATH
+        $existing = @(
+          "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+          "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+        if (-not $existing) {
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
 
     - name: Build Inno Setup Installer
       shell: pwsh
       run: |
-        & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppSourcePath="${{ github.workspace }}\publish" installer\setup.iss
+        $iscc = @(
+          "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+          "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+        if (-not $iscc) {
+          $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if ($cmd) { $iscc = $cmd.Source }
+        }
+
+        if (-not $iscc) {
+          Write-Error "ISCC.exe (Inno Setup 6) could not be located."
+          exit 1
+        }
+
+        & $iscc /DAppSourcePath="${{ github.workspace }}\publish" installer\setup.iss
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Generate SHA256SUMS.txt
       shell: pwsh
@@ -68,6 +154,10 @@ jobs:
           "openDynamic-portable-win-x64.zip"
         )
         $lines = foreach ($file in $artifacts) {
+          if (-not (Test-Path $file)) {
+            Write-Error "Expected release artifact missing: $file"
+            exit 1
+          }
           $hash = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
           $name = Split-Path -Path $file -Leaf
           "$hash  $name"
@@ -78,7 +168,7 @@ jobs:
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2
       with:
         draft: true
-        body_path: docs/release-notes-2.0.1.md
+        body_path: ${{ steps.metadata.outputs.body_path }}
         files: |
           installer/Output/openDynamic-setup.exe
           openDynamic-portable-win-x64.zip

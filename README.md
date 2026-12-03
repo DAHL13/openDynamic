@@ -74,7 +74,7 @@ openDynamic adopta una estética de **muesca rectangular superior (Notch)** pega
 | **Fase 20** | **Ahorro de energía reactivo (WNF + Win32, ResourceProfile en Core, 0% polling)** | **Completada** |
 | **Fase 21** | **Vista previa de capturas de pantalla (FileSystemWatcher reactivo, Drag & Drop Copy, 0% bloqueo)** | **Completada** |
 | **Auditoría v2.0.0** | **Auditoría integral de fin a fin (30 hallazgos resueltos, 0 timers en reposo, 619 pruebas, ADR-031)** | **Completada** |
-| **Parche v2.0.1** | **Correcciones post-auditoría: eliminación de GC agresivo (ADR-032), acciones fijadas por SHA y robustez async (P1-P3)** | **Completado** |
+| **Parche v2.0.1** | **Consolidación de auditoría (`AUDITORIA.md`), eliminación de GC agresivo (ADR-032), acciones por SHA y robustez async (`657` pruebas)** | **Completado** |
 
 ---
 
