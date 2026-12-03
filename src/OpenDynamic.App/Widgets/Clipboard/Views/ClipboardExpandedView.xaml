@@ -105,7 +105,7 @@
             <!-- Title & RAM Badge -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Portapapeles"
-                           Foreground="#FFFFFFFF"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
@@ -151,7 +151,7 @@
                     Focusable="False"
                     Click="OnClearClick"
                     Cursor="Hand"
-                    Foreground="#88FFFFFF"
+                    Foreground="{DynamicResource AppTextMutedBrush}"
                     FontSize="11"
                     FontWeight="Medium"
                     Background="Transparent"
@@ -174,7 +174,7 @@
         <Grid Grid.Row="1">
             <!-- Empty State Notice -->
             <TextBlock Text="El historial en memoria está vacío"
-                       Foreground="#66FFFFFF"
+                       Foreground="{DynamicResource AppTextMutedBrush}"
                        FontSize="11"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center">
@@ -212,8 +212,8 @@
                         <DataTemplate DataType="{x:Type clipboard:ClipboardItem}">
                             <!-- Item Card -->
                             <Border Margin="0,0,4,4"
-                                    Background="#15FFFFFF"
-                                    BorderBrush="#1AFFFFFF"
+                                    Background="{DynamicResource AppSubtleSurfaceBrush}"
+                                    BorderBrush="{DynamicResource AppBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="6"
                                     Padding="8,5,8,5"
@@ -242,12 +242,33 @@
 
                                     <!-- Preview Text -->
                                     <TextBlock Grid.Column="1"
-                                               Text="{Binding DisplayPreview}"
-                                               Foreground="#E6FFFFFF"
+                                               Foreground="{DynamicResource AppTextPrimaryBrush}"
                                                FontSize="11"
                                                FontWeight="Normal"
                                                VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" />
+                                               TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{Binding DisplayPreview}" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding DataContext.ShowClipboardPreview, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False" />
+                                                            <Condition Binding="{Binding Kind}" Value="{x:Static clipboard:ClipboardItemKind.Text}" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Text" Value="Contenido oculto (privacidad)" />
+                                                    </MultiDataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding DataContext.ShowClipboardPreview, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False" />
+                                                            <Condition Binding="{Binding Kind}" Value="{x:Static clipboard:ClipboardItemKind.Url}" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Text" Value="Contenido oculto (privacidad)" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
 
                                     <!-- Copy Action Hint -->
                                     <TextBlock Grid.Column="2"
@@ -256,7 +277,21 @@
                                                FontSize="10"
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center"
-                                               Margin="8,0,0,0" />
+                                               Margin="8,0,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static clipboard:ClipboardItemKind.Image}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static clipboard:ClipboardItemKind.Files}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </Grid>
                             </Border>
                         </DataTemplate>

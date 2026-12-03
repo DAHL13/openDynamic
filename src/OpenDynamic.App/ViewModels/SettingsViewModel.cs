@@ -55,7 +55,7 @@ public sealed class EditableTimerItem : ObservableObject
 /// Manages configuration state, debounced persistence, and real-time live application to the active island.
 /// All user text and numeric input is strictly isolated to this ViewModel per Golden Rule 3 and project requirements.
 /// </summary>
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private readonly ISettingsService _settingsService;
     private readonly IslandOrchestrator _orchestrator;
@@ -63,6 +63,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IHotkeyService _hotkeyService;
     private readonly IAutostartService _autostartService;
     private readonly Func<IslandWindow>? _getIslandWindow;
+    private bool _isDisposed;
+    private bool _suppressMonitorSave;
     private readonly NetworkService? _networkService;
     private readonly DeviceService? _deviceService;
     private readonly ITimerCollection? _timerCollection;
@@ -539,16 +541,13 @@ public partial class SettingsViewModel : ObservableObject
 
         if (_energySaverService != null)
         {
-            _energySaverService.StateChanged += (_, _) => OnPropertyChanged(nameof(EnergySaverStateSummaryText));
+            _energySaverService.StateChanged += OnEnergySaverStateChanged;
             _energySaverService.HandleStatusChanged();
         }
 
         WeakReferenceMessenger.Default.Register<Widgets.Messages.EnergySaverStatusChangedMessage>(this, (_, msg) =>
         {
-            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
-            {
-                OnPropertyChanged(nameof(EnergySaverStateSummaryText));
-            });
+            RunOnUiDispatcher(() => OnPropertyChanged(nameof(EnergySaverStateSummaryText)));
         });
 
         _settings = _settingsService.CurrentSettings;
@@ -607,7 +606,7 @@ public partial class SettingsViewModel : ObservableObject
 
         if (_timerCollection != null)
         {
-            _timerCollection.TimersChanged += (_, _) => ReloadEditableTimers();
+            _timerCollection.TimersChanged += OnTimerCollectionTimersChanged;
             ReloadEditableTimers();
         }
 
@@ -667,12 +666,50 @@ public partial class SettingsViewModel : ObservableObject
 
     private void OnHotkeyConflictOccurred(object? sender, string message)
     {
-        HasHotkeyConflict = true;
-        HotkeyConflictMessage = message;
+        RunOnUiDispatcher(() =>
+        {
+            HasHotkeyConflict = true;
+            HotkeyConflictMessage = message;
+        });
+    }
+
+    private void OnEnergySaverStateChanged(object? sender, OpenDynamic.Core.EnergySaver.EnergySaverState e)
+    {
+        RunOnUiDispatcher(() => OnPropertyChanged(nameof(EnergySaverStateSummaryText)));
+    }
+
+    private void OnTimerCollectionTimersChanged(object? sender, EventArgs e)
+    {
+        RunOnUiDispatcher(ReloadEditableTimers);
+    }
+
+    private void RunOnUiDispatcher(Action action)
+    {
+        if (_isDisposed) return;
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        dispatcher.BeginInvoke(() =>
+        {
+            if (!_isDisposed)
+            {
+                action();
+            }
+        });
     }
 
     partial void OnTargetMonitorIndexChanged(int value)
     {
+        if (value < 0 || _suppressMonitorSave)
+        {
+            return;
+        }
+
         _settings.TargetMonitorIndex = value;
         _settingsService.SaveDebounced();
         ApplyPositionLive();
@@ -811,14 +848,24 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnBatteryLowThresholdPercentChanged(int value)
     {
-        _settings.BatteryLowThresholdPercent = value;
+        int clamped = Math.Max(value, _settings.BatteryCriticalThresholdPercent + 1);
+        _settings.BatteryLowThresholdPercent = clamped;
         _settingsService.SaveDebounced();
+        if (clamped != value)
+        {
+            BatteryLowThresholdPercent = clamped;
+        }
     }
 
     partial void OnBatteryCriticalThresholdPercentChanged(int value)
     {
-        _settings.BatteryCriticalThresholdPercent = value;
+        int clamped = Math.Min(value, _settings.BatteryLowThresholdPercent - 1);
+        _settings.BatteryCriticalThresholdPercent = clamped;
         _settingsService.SaveDebounced();
+        if (clamped != value)
+        {
+            BatteryCriticalThresholdPercent = clamped;
+        }
     }
 
     partial void OnEnableEnergySaverAlertsChanged(bool value)
@@ -994,7 +1041,15 @@ public partial class SettingsViewModel : ObservableObject
 
     private void ReloadEditableTimers()
     {
-        if (_timerCollection == null) return;
+        if (_timerCollection == null || _isDisposed) return;
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+        {
+            RunOnUiDispatcher(ReloadEditableTimers);
+            return;
+        }
+
         EditableTimers.Clear();
         foreach (var timer in _timerCollection.Timers)
         {
@@ -1249,7 +1304,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.EnableMicrophoneIndicator = value;
         _settingsService.SaveDebounced();
         UpdatePrivacyMonitorLifecycle();
-        _getIslandWindow?.Invoke()?.ApplySettingsAndReposition();
+        _getIslandWindow?.Invoke()?.RefreshPrivacyIndicators();
         _orchestrator.UpdateOrchestration();
     }
 
@@ -1258,7 +1313,7 @@ public partial class SettingsViewModel : ObservableObject
         _settings.EnableCameraIndicator = value;
         _settingsService.SaveDebounced();
         UpdatePrivacyMonitorLifecycle();
-        _getIslandWindow?.Invoke()?.ApplySettingsAndReposition();
+        _getIslandWindow?.Invoke()?.RefreshPrivacyIndicators();
         _orchestrator.UpdateOrchestration();
     }
 
@@ -1383,7 +1438,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         _settings.HideOnFullscreen = value;
         _settingsService.SaveDebounced();
-        ApplyPositionLive();
+        _getIslandWindow?.Invoke()?.RefreshFullscreenMonitoring();
     }
 
     partial void OnStartWithWindowsChanged(bool value)
@@ -1412,7 +1467,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(System.Windows.SystemParameters.ClientAreaAnimation))
         {
-            UpdateSystemAnimationStatus();
+            RunOnUiDispatcher(UpdateSystemAnimationStatus);
         }
     }
 
@@ -1450,16 +1505,30 @@ public partial class SettingsViewModel : ObservableObject
     public void RefreshMonitors()
     {
         var monitorNames = WindowPositioner.GetAvailableMonitorNames();
-        AvailableMonitors.Clear();
-        foreach (var name in monitorNames)
-        {
-            AvailableMonitors.Add(name);
-        }
+        int desiredMonitorIndex = _settings.TargetMonitorIndex;
+        int clampedIndex = Math.Clamp(desiredMonitorIndex, 0, Math.Max(0, monitorNames.Count - 1));
 
-        int clampedIndex = Math.Clamp(_settings.TargetMonitorIndex, 0, Math.Max(0, monitorNames.Count - 1));
-        if (TargetMonitorIndex != clampedIndex)
+        bool prevSuppress = _suppressMonitorSave;
+        _suppressMonitorSave = true;
+        try
         {
-            TargetMonitorIndex = clampedIndex;
+            if (!AvailableMonitors.SequenceEqual(monitorNames))
+            {
+                AvailableMonitors.Clear();
+                foreach (var name in monitorNames)
+                {
+                    AvailableMonitors.Add(name);
+                }
+            }
+
+            if (TargetMonitorIndex != clampedIndex)
+            {
+                TargetMonitorIndex = clampedIndex;
+            }
+        }
+        finally
+        {
+            _suppressMonitorSave = prevSuppress;
         }
     }
 
@@ -1498,6 +1567,9 @@ public partial class SettingsViewModel : ObservableObject
         EnableMediaWidget = _settings.EnableMediaWidget;
         DefaultMediaPriority = _settings.DefaultMediaPriority;
         MediaPauseGracePeriodSeconds = _settings.MediaPauseGracePeriodSeconds;
+        EnableDynamicMediaColor = _settings.EnableDynamicMediaColor;
+        EnableMediaGestures = _settings.EnableMediaGestures;
+        MediaGestureSensitivity = _settings.MediaGestureSensitivity;
         VisualizerMode = _settings.VisualizerMode;
         OnPropertyChanged(nameof(SelectedVisualizerModeOption));
         OnPropertyChanged(nameof(IsReactiveVisualizerEnabled));
@@ -1617,5 +1689,25 @@ public partial class SettingsViewModel : ObservableObject
         {
             Log.Warning(ex, "Failed to apply live position update from SettingsViewModel.");
         }
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed) return;
+        _isDisposed = true;
+
+        if (_energySaverService != null)
+        {
+            _energySaverService.StateChanged -= OnEnergySaverStateChanged;
+        }
+
+        if (_timerCollection != null)
+        {
+            _timerCollection.TimersChanged -= OnTimerCollectionTimersChanged;
+        }
+
+        System.Windows.SystemParameters.StaticPropertyChanged -= OnSystemParametersStaticPropertyChanged;
+        _hotkeyService.HotkeyConflictOccurred -= OnHotkeyConflictOccurred;
+        WeakReferenceMessenger.Default.UnregisterAll(this);
     }
 }

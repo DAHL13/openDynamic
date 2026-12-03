@@ -26,15 +26,28 @@ public sealed class SwipeGestureDetector
     /// </summary>
     public const double DefaultDragThreshold = 40.0;
 
+    private double _threshold = DefaultWheelThreshold;
+    private TimeSpan _cooldown = DefaultCooldown;
+
     /// <summary>
     /// Delta accumulation threshold required to trigger an action.
+    /// Non-finite or non-positive values fall back to <see cref="DefaultWheelThreshold"/>.
     /// </summary>
-    public double Threshold { get; set; }
+    public double Threshold
+    {
+        get => _threshold;
+        set => _threshold = double.IsFinite(value) && value > 0.0 ? value : DefaultWheelThreshold;
+    }
 
     /// <summary>
     /// Minimum duration that must elapse after a trigger before another trigger can fire.
+    /// Negative values are clamped to <see cref="TimeSpan.Zero"/>.
     /// </summary>
-    public TimeSpan Cooldown { get; set; }
+    public TimeSpan Cooldown
+    {
+        get => _cooldown;
+        set => _cooldown = value >= TimeSpan.Zero ? value : TimeSpan.Zero;
+    }
 
     /// <summary>
     /// Current accumulated delta in progress.
@@ -53,7 +66,7 @@ public sealed class SwipeGestureDetector
         TimeSpan? cooldown = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
-        Threshold = threshold > 0.0 ? threshold : DefaultWheelThreshold;
+        Threshold = threshold;
         Cooldown = cooldown ?? DefaultCooldown;
     }
 
@@ -75,7 +88,7 @@ public sealed class SwipeGestureDetector
     /// <returns>Triggered gesture action.</returns>
     public SwipeGestureAction ProcessWheelDelta(double delta)
     {
-        if (Math.Abs(delta) <= 1e-4)
+        if (!double.IsFinite(delta) || Math.Abs(delta) <= 1e-4)
         {
             return SwipeGestureAction.None;
         }
@@ -122,7 +135,7 @@ public sealed class SwipeGestureDetector
     /// <returns>Triggered gesture action.</returns>
     public SwipeGestureAction ProcessDragDelta(double deltaX)
     {
-        if (Math.Abs(deltaX) <= 1e-4)
+        if (!double.IsFinite(deltaX) || Math.Abs(deltaX) <= 1e-4)
         {
             return SwipeGestureAction.None;
         }

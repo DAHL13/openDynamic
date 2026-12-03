@@ -64,7 +64,7 @@ public class PrivacyAccessAggregator : IPrivacyAccessAggregator
     {
         ArgumentNullException.ThrowIfNull(ignoredApps);
 
-        List<PrivacyAccessEntry>? snapshotToReevaluate = null;
+        PrivacyAccessState? updatedState = null;
 
         lock (_syncLock)
         {
@@ -79,13 +79,22 @@ public class PrivacyAccessAggregator : IPrivacyAccessAggregator
 
             if (_lastRawEntries.Count > 0)
             {
-                snapshotToReevaluate = new List<PrivacyAccessEntry>(_lastRawEntries);
+                var evaluated = EvaluateEntries_NoLock(
+                    _lastRawEntries,
+                    suppressAlerts: true,
+                    alertList: null,
+                    out bool hasStateChange);
+
+                if (hasStateChange)
+                {
+                    updatedState = evaluated;
+                }
             }
         }
 
-        if (snapshotToReevaluate != null)
+        if (updatedState != null)
         {
-            ProcessEntries(snapshotToReevaluate, suppressAlerts: true);
+            StateChanged?.Invoke(this, updatedState);
         }
     }
 
@@ -94,134 +103,15 @@ public class PrivacyAccessAggregator : IPrivacyAccessAggregator
         ArgumentNullException.ThrowIfNull(rawEntries);
 
         var materializedEntries = rawEntries.ToList();
-        var newMicApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var newCamApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var alertList = new List<PrivacyAccessChange>();
-        var now = _timeProvider.GetUtcNow();
 
         PrivacyAccessState newState;
-        bool hasStateChange = false;
+        bool hasStateChange;
 
         lock (_syncLock)
         {
             _lastRawEntries = materializedEntries;
-
-            foreach (var entry in materializedEntries)
-            {
-                if (entry == null || !entry.IsInUse)
-                {
-                    continue;
-                }
-
-                string name = !string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.DisplayName.Trim() : entry.AppId.Trim();
-                if (string.IsNullOrWhiteSpace(name))
-                {
-                    continue;
-                }
-
-                if (IsAppIgnored(name, entry.AppId))
-                {
-                    continue;
-                }
-
-                if (entry.Resource == PrivacyResourceType.Microphone)
-                {
-                    newMicApps.Add(name);
-                }
-                else if (entry.Resource == PrivacyResourceType.Camera)
-                {
-                    newCamApps.Add(name);
-                }
-            }
-
-            if (!suppressAlerts)
-            {
-                // Detect Microphone transitions
-                // Started
-                foreach (var app in newMicApps)
-                {
-                    if (!_activeMicApps.Contains(app))
-                    {
-                        alertList.Add(new PrivacyAccessChange
-                        {
-                            Resource = PrivacyResourceType.Microphone,
-                            EventKind = PrivacyAccessEventKind.Started,
-                            AppName = app,
-                            TimestampUtc = now
-                        });
-                    }
-                }
-                // Stopped
-                foreach (var app in _activeMicApps)
-                {
-                    if (!newMicApps.Contains(app))
-                    {
-                        alertList.Add(new PrivacyAccessChange
-                        {
-                            Resource = PrivacyResourceType.Microphone,
-                            EventKind = PrivacyAccessEventKind.Stopped,
-                            AppName = app,
-                            TimestampUtc = now
-                        });
-                    }
-                }
-
-                // Detect Camera transitions
-                // Started
-                foreach (var app in newCamApps)
-                {
-                    if (!_activeCamApps.Contains(app))
-                    {
-                        alertList.Add(new PrivacyAccessChange
-                        {
-                            Resource = PrivacyResourceType.Camera,
-                            EventKind = PrivacyAccessEventKind.Started,
-                            AppName = app,
-                            TimestampUtc = now
-                        });
-                    }
-                }
-                // Stopped
-                foreach (var app in _activeCamApps)
-                {
-                    if (!newCamApps.Contains(app))
-                    {
-                        alertList.Add(new PrivacyAccessChange
-                        {
-                            Resource = PrivacyResourceType.Camera,
-                            EventKind = PrivacyAccessEventKind.Stopped,
-                            AppName = app,
-                            TimestampUtc = now
-                        });
-                    }
-                }
-            }
-
-            // Check if aggregate state changed
-            bool micActive = newMicApps.Count > 0;
-            bool camActive = newCamApps.Count > 0;
-
-            if (_currentState.IsMicrophoneActive != micActive ||
-                _currentState.IsCameraActive != camActive ||
-                !_activeMicApps.SetEquals(newMicApps) ||
-                !_activeCamApps.SetEquals(newCamApps))
-            {
-                hasStateChange = true;
-            }
-
-            _activeMicApps.Clear();
-            _activeMicApps.UnionWith(newMicApps);
-
-            _activeCamApps.Clear();
-            _activeCamApps.UnionWith(newCamApps);
-
-            newState = new PrivacyAccessState(
-                isMicrophoneActive: micActive,
-                isCameraActive: camActive,
-                activeMicrophoneApps: _activeMicApps.OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToArray(),
-                activeCameraApps: _activeCamApps.OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToArray());
-
-            _currentState = newState;
+            newState = EvaluateEntries_NoLock(materializedEntries, suppressAlerts, alertList, out hasStateChange);
         }
 
         // Fire alert events outside lock to prevent deadlock
@@ -235,6 +125,137 @@ public class PrivacyAccessAggregator : IPrivacyAccessAggregator
             StateChanged?.Invoke(this, newState);
         }
 
+        return newState;
+    }
+
+    private PrivacyAccessState EvaluateEntries_NoLock(
+        IReadOnlyList<PrivacyAccessEntry> materializedEntries,
+        bool suppressAlerts,
+        List<PrivacyAccessChange>? alertList,
+        out bool hasStateChange)
+    {
+        var newMicApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var newCamApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var now = _timeProvider.GetUtcNow();
+        hasStateChange = false;
+
+        foreach (var entry in materializedEntries)
+        {
+            if (entry == null || !entry.IsInUse)
+            {
+                continue;
+            }
+
+            string appId = (entry.AppId ?? string.Empty).Trim();
+            string name = !string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.DisplayName.Trim() : appId;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            if (IsAppIgnored(name, appId))
+            {
+                continue;
+            }
+
+            if (entry.Resource == PrivacyResourceType.Microphone)
+            {
+                newMicApps.Add(name);
+            }
+            else if (entry.Resource == PrivacyResourceType.Camera)
+            {
+                newCamApps.Add(name);
+            }
+        }
+
+        if (!suppressAlerts && alertList != null)
+        {
+            // Detect Microphone transitions
+            // Started
+            foreach (var app in newMicApps)
+            {
+                if (!_activeMicApps.Contains(app))
+                {
+                    alertList.Add(new PrivacyAccessChange
+                    {
+                        Resource = PrivacyResourceType.Microphone,
+                        EventKind = PrivacyAccessEventKind.Started,
+                        AppName = app,
+                        TimestampUtc = now
+                    });
+                }
+            }
+            // Stopped
+            foreach (var app in _activeMicApps)
+            {
+                if (!newMicApps.Contains(app))
+                {
+                    alertList.Add(new PrivacyAccessChange
+                    {
+                        Resource = PrivacyResourceType.Microphone,
+                        EventKind = PrivacyAccessEventKind.Stopped,
+                        AppName = app,
+                        TimestampUtc = now
+                    });
+                }
+            }
+
+            // Detect Camera transitions
+            // Started
+            foreach (var app in newCamApps)
+            {
+                if (!_activeCamApps.Contains(app))
+                {
+                    alertList.Add(new PrivacyAccessChange
+                    {
+                        Resource = PrivacyResourceType.Camera,
+                        EventKind = PrivacyAccessEventKind.Started,
+                        AppName = app,
+                        TimestampUtc = now
+                    });
+                }
+            }
+            // Stopped
+            foreach (var app in _activeCamApps)
+            {
+                if (!newCamApps.Contains(app))
+                {
+                    alertList.Add(new PrivacyAccessChange
+                    {
+                        Resource = PrivacyResourceType.Camera,
+                        EventKind = PrivacyAccessEventKind.Stopped,
+                        AppName = app,
+                        TimestampUtc = now
+                    });
+                }
+            }
+        }
+
+        // Check if aggregate state changed
+        bool micActive = newMicApps.Count > 0;
+        bool camActive = newCamApps.Count > 0;
+
+        if (_currentState.IsMicrophoneActive != micActive ||
+            _currentState.IsCameraActive != camActive ||
+            !_activeMicApps.SetEquals(newMicApps) ||
+            !_activeCamApps.SetEquals(newCamApps))
+        {
+            hasStateChange = true;
+        }
+
+        _activeMicApps.Clear();
+        _activeMicApps.UnionWith(newMicApps);
+
+        _activeCamApps.Clear();
+        _activeCamApps.UnionWith(newCamApps);
+
+        var newState = new PrivacyAccessState(
+            isMicrophoneActive: micActive,
+            isCameraActive: camActive,
+            activeMicrophoneApps: _activeMicApps.OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToArray(),
+            activeCameraApps: _activeCamApps.OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToArray());
+
+        _currentState = newState;
         return newState;
     }
 
@@ -253,24 +274,28 @@ public class PrivacyAccessAggregator : IPrivacyAccessAggregator
         StateChanged?.Invoke(this, emptyState);
     }
 
-    private bool IsAppIgnored(string name, string appId)
+    private bool IsAppIgnored(string? name, string? appId)
     {
+        string safeName = name ?? string.Empty;
+        string safeAppId = appId ?? string.Empty;
+
         // Exclude openDynamic itself
-        if (name.Contains("openDynamic", StringComparison.OrdinalIgnoreCase) ||
-            appId.Contains("openDynamic", StringComparison.OrdinalIgnoreCase))
+        if (safeName.Contains("openDynamic", StringComparison.OrdinalIgnoreCase) ||
+            safeAppId.Contains("openDynamic", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        if (_ignoredApps.Contains(name) || _ignoredApps.Contains(appId))
+        if ((!string.IsNullOrEmpty(safeName) && _ignoredApps.Contains(safeName)) ||
+            (!string.IsNullOrEmpty(safeAppId) && _ignoredApps.Contains(safeAppId)))
         {
             return true;
         }
 
         // Check without .exe extension if applicable
-        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        if (safeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
-            string baseName = name[..^4];
+            string baseName = safeName[..^4];
             if (_ignoredApps.Contains(baseName))
             {
                 return true;

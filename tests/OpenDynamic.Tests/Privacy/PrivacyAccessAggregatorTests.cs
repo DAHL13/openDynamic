@@ -414,4 +414,91 @@ public sealed class PrivacyAccessAggregatorTests
         Assert.False(updatedState!.IsMicrophoneActive);
         Assert.False(aggregator.CurrentState.IsMicrophoneActive);
     }
+
+    [Fact]
+    public void ProcessEntries_WithNullAppIdOrDisplayName_DoesNotThrow()
+    {
+        var aggregator = new PrivacyAccessAggregator(timeProvider: _timeProvider);
+
+        var entries = new[]
+        {
+            new PrivacyAccessEntry
+            {
+                Resource = PrivacyResourceType.Microphone,
+                AppId = null!,
+                DisplayName = null!,
+                LastUsedTimeStart = 1000L,
+                LastUsedTimeStop = 0L
+            },
+            new PrivacyAccessEntry
+            {
+                Resource = PrivacyResourceType.Camera,
+                AppId = null!,
+                DisplayName = "CustomCam",
+                LastUsedTimeStart = 1000L,
+                LastUsedTimeStop = 0L
+            }
+        };
+
+        var state = aggregator.ProcessEntries(entries);
+
+        Assert.False(state.IsMicrophoneActive);
+        Assert.True(state.IsCameraActive);
+        Assert.Equal(["CustomCam"], state.ActiveCameraApps);
+    }
+
+    [Fact]
+    public async Task UpdateIgnoredApps_ReevaluatesAtomicallyWithoutRacesUnderConcurrency()
+    {
+        var aggregator = new PrivacyAccessAggregator(timeProvider: _timeProvider);
+
+        var micEntry = new[]
+        {
+            new PrivacyAccessEntry
+            {
+                Resource = PrivacyResourceType.Microphone,
+                AppId = "discord.exe",
+                DisplayName = "Discord",
+                LastUsedTimeStart = 1000L,
+                LastUsedTimeStop = 0L
+            }
+        };
+
+        var camEntry = new[]
+        {
+            new PrivacyAccessEntry
+            {
+                Resource = PrivacyResourceType.Camera,
+                AppId = "zoom.exe",
+                DisplayName = "Zoom",
+                LastUsedTimeStart = 2000L,
+                LastUsedTimeStop = 0L
+            }
+        };
+
+        aggregator.ProcessEntries(micEntry);
+
+        var t1 = Task.Run(() =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                aggregator.UpdateIgnoredApps(i % 2 == 0 ? ["Discord"] : []);
+            }
+        });
+
+        var t2 = Task.Run(() =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                aggregator.ProcessEntries(camEntry);
+            }
+        });
+
+        await Task.WhenAll(t1, t2);
+        aggregator.UpdateIgnoredApps([]);
+
+        // Final state must reflect camEntry, never stale micEntry
+        Assert.True(aggregator.CurrentState.IsCameraActive);
+        Assert.False(aggregator.CurrentState.IsMicrophoneActive);
+    }
 }

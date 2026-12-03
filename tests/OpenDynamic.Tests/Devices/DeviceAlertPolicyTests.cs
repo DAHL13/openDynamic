@@ -262,4 +262,14 @@ public sealed class DeviceAlertPolicyTests
         clock.Advance(TimeSpan.FromSeconds(2));
         Assert.Empty(alerts);
     }
+
+    [Fact]
+    public void Classify_ShortTokenSubstringInsideUnrelatedWord_DoesNotMisclassifyKeyboardAsAudio()
+    {
+        // "Advanced" and "Enhanced" contain "anc" as an internal substring and must not trigger ANC Audio classification.
+        Assert.Equal(DeviceCategory.Keyboard, DeviceCategoryClassifier.Classify("Logitech Advanced Wireless Keyboard"));
+        Assert.Equal(DeviceCategory.Mouse, DeviceCategoryClassifier.Classify("Enhanced Optical Pointer"));
+        Assert.Equal(DeviceCategory.Audio, DeviceCategoryClassifier.Classify("Sony WH-1000XM5 ANC"));
+        Assert.Equal(DeviceCategory.Keyboard, DeviceCategoryClassifier.Classify("Custom USB KBD"));
+    }
 }

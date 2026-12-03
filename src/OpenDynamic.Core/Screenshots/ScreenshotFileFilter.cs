@@ -159,26 +159,7 @@ public static class ScreenshotFileFilter
             return false;
         }
 
-        List<string> normalizedFolders = new();
-        foreach (string folder in watchedFolders)
-        {
-            if (string.IsNullOrWhiteSpace(folder))
-            {
-                continue;
-            }
-
-            try
-            {
-                string fullFolder = Path.GetFullPath(folder.Trim());
-                fullFolder = EnsureTrailingSeparator(fullFolder);
-                normalizedFolders.Add(fullFolder);
-            }
-            catch
-            {
-                // Ignore malformed folder path
-            }
-        }
-
+        List<string> normalizedFolders = NormalizeWatchedFolders(watchedFolders);
         if (normalizedFolders.Count == 0)
         {
             return false;
@@ -228,7 +209,7 @@ public static class ScreenshotFileFilter
     /// <summary>
     /// Validates a file on disk prior to any action (thumbnail load, open, reveal, copy, or recycle).
     /// Ensures allowed image extension, canonical containment within watched folders, and rejects
-    /// symbolic links / reparse points that point outside the watched folders.
+    /// symbolic links / reparse points on either the file or any ancestor directory escaping watched folders.
     /// </summary>
     public static bool ValidateSafeImageFileOnDisk(string? filePath, IEnumerable<string>? watchedFolders)
     {
@@ -239,14 +220,28 @@ public static class ScreenshotFileFilter
 
         try
         {
-            string fullPath = Path.GetFullPath(filePath!);
+            List<string> normalizedFolders = NormalizeWatchedFolders(watchedFolders);
+            if (normalizedFolders.Count == 0)
+            {
+                return false;
+            }
+
+            string fullPath = Path.GetFullPath(filePath!.Trim());
+            if (!IsCanonicalFileInsideAnyFolder(fullPath, normalizedFolders))
+            {
+                return false;
+            }
+
             var fileInfo = new FileInfo(fullPath);
             if (!fileInfo.Exists)
             {
                 return false;
             }
 
-            string? resolvedTarget = null;
+            if (!ValidateAncestorDirectoriesWithinWatchedFolders(fileInfo.Directory, fullPath, normalizedFolders))
+            {
+                return false;
+            }
 
             // Check if the file itself is a symbolic link or reparse point
             if ((fileInfo.Attributes & FileAttributes.ReparsePoint) != 0 || fileInfo.LinkTarget != null)
@@ -257,33 +252,100 @@ public static class ScreenshotFileFilter
                     return false;
                 }
 
-                resolvedTarget = targetInfo.FullName;
-                if (!IsValidCandidateName(resolvedTarget))
+                string resolvedTarget = Path.GetFullPath(targetInfo.FullName);
+                if (!IsValidCandidateName(resolvedTarget) ||
+                    !IsCanonicalFileInsideAnyFolder(resolvedTarget, normalizedFolders) ||
+                    !ValidateAncestorDirectoriesWithinWatchedFolders(new FileInfo(resolvedTarget).Directory, resolvedTarget, normalizedFolders))
                 {
                     return false;
                 }
             }
 
-            // Check if any parent directory up to root is a symbolic link escaping watched folders
-            var dir = fileInfo.Directory;
-            if (dir != null && ((dir.Attributes & FileAttributes.ReparsePoint) != 0 || dir.LinkTarget != null))
-            {
-                var dirTarget = dir.ResolveLinkTarget(returnFinalTarget: true);
-                if (dirTarget == null || string.IsNullOrWhiteSpace(dirTarget.FullName))
-                {
-                    return false;
-                }
-
-                string mappedFileInTargetDir = Path.Combine(dirTarget.FullName, fileInfo.Name);
-                resolvedTarget ??= mappedFileInTargetDir;
-            }
-
-            return IsPathWithinWatchedFolders(fullPath, watchedFolders, resolvedTarget);
+            return true;
         }
         catch
         {
             return false;
         }
+    }
+
+    private static List<string> NormalizeWatchedFolders(IEnumerable<string> watchedFolders)
+    {
+        List<string> normalizedFolders = new();
+        foreach (string folder in watchedFolders)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                continue;
+            }
+
+            try
+            {
+                string fullFolder = Path.GetFullPath(folder.Trim());
+                normalizedFolders.Add(EnsureTrailingSeparator(fullFolder));
+            }
+            catch
+            {
+                // Ignore malformed folder path
+            }
+        }
+
+        return normalizedFolders;
+    }
+
+    private static bool ValidateAncestorDirectoriesWithinWatchedFolders(
+        DirectoryInfo? startDirectory,
+        string fullFilePath,
+        List<string> normalizedFolders)
+    {
+        var dir = startDirectory;
+        while (dir != null)
+        {
+            string dirWithSep = EnsureTrailingSeparator(Path.GetFullPath(dir.FullName));
+            bool isWatchedRootItself = normalizedFolders.Any(f =>
+                dirWithSep.Equals(f, StringComparison.OrdinalIgnoreCase));
+            bool isInsideWatched = normalizedFolders.Any(f =>
+                dirWithSep.StartsWith(f, StringComparison.OrdinalIgnoreCase));
+
+            if (!isInsideWatched)
+            {
+                break;
+            }
+
+            bool hasReparseOrLink = (dir.Attributes & FileAttributes.ReparsePoint) != 0 || dir.LinkTarget != null;
+            if (hasReparseOrLink)
+            {
+                var dirTarget = dir.ResolveLinkTarget(returnFinalTarget: true);
+                if (dirTarget == null || string.IsNullOrWhiteSpace(dirTarget.FullName))
+                {
+                    // Allow non-symlink cloud placeholder tags ONLY on the configured watched root itself.
+                    if (!isWatchedRootItself || dir.LinkTarget != null)
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    string relativeFromDir = Path.GetRelativePath(dir.FullName, fullFilePath);
+                    string mappedFilePath = Path.GetFullPath(Path.Combine(dirTarget.FullName, relativeFromDir));
+                    if (!IsValidCandidateName(mappedFilePath) ||
+                        !IsCanonicalFileInsideAnyFolder(mappedFilePath, normalizedFolders))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (isWatchedRootItself)
+            {
+                // Stop at the configured root boundary so benign OS/OneDrive reparse tags above the root do not block valid captures.
+                break;
+            }
+
+            dir = dir.Parent;
+        }
+
+        return true;
     }
 
     private static bool IsCanonicalFileInsideAnyFolder(string canonicalFilePath, List<string> normalizedWatchedFolders)

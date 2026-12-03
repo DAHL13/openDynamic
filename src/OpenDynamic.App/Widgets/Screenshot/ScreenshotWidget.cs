@@ -34,7 +34,6 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
     private DispatcherTimer? _feedbackTimer;
 
     private ScreenshotEntry? _currentEntry;
@@ -45,6 +44,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     private bool _isShowingHistory;
     private int _trashConfirmationStep;
     private bool _isPointerHovering;
+    private bool _wasExpanded;
 
     public override string Id => WidgetId;
 
@@ -151,6 +151,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     public bool IsTrashStep0 => _trashConfirmationStep == 0;
     public bool IsTrashStep1 => _trashConfirmationStep == 1;
     public bool IsTrashStep2 => _trashConfirmationStep == 2;
+    public bool IsFileDragInProgress { get; private set; }
 
     public ObservableCollection<ScreenshotEntry> RecentItems { get; } = new();
 
@@ -402,9 +403,10 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            string normalizedPath = Path.GetFullPath(entry.FilePath);
+            using var _ = Process.Start(new ProcessStartInfo
             {
-                FileName = entry.FilePath,
+                FileName = normalizedPath,
                 UseShellExecute = true
             });
             Log.Information("Opened screenshot in default viewer (Ext={Extension}).", entry.Extension);
@@ -429,12 +431,13 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            if (!NativeMethods.RevealFileInExplorer(entry.FilePath))
             {
-                FileName = "explorer.exe",
-                Arguments = $"/select,\"{entry.FilePath}\"",
-                UseShellExecute = true
-            });
+                Log.Warning("Failed to reveal screenshot in File Explorer via Shell API.");
+                ShowFeedback("Error al abrir carpeta", collapseOnFinish: false);
+                return;
+            }
+
             Log.Information("Revealed screenshot in File Explorer (Ext={Extension}).", entry.Extension);
             ShowFeedback("Mostrando en carpeta", collapseOnFinish: true);
         }
@@ -465,6 +468,7 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
         try
         {
+            IsFileDragInProgress = true;
             var dataObject = new DataObject(DataFormats.FileDrop, new[] { entry.FilePath });
             DragDrop.DoDragDrop(dragSource, dataObject, DragDropEffects.Copy);
             Log.Information("Completed FileDrop drag operation with DragDropEffects.Copy (Ext={Extension}).", entry.Extension);
@@ -474,6 +478,10 @@ public sealed class ScreenshotWidget : IslandWidgetBase
         {
             Log.Warning(ex, "Error during screenshot Drag & Drop operation.");
             return false;
+        }
+        finally
+        {
+            IsFileDragInProgress = false;
         }
     }
 
@@ -555,14 +563,33 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
     public override void SetDisplayState(WidgetDisplayMode mode, bool isVisible)
     {
+        bool wasExpanded = _wasExpanded || DisplayMode == WidgetDisplayMode.Expanded;
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == WidgetDisplayMode.Expanded)
+        if (mode == WidgetDisplayMode.Expanded && isVisible)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             IsTransient = false;
             TransientDuration = null;
+            _wasExpanded = true;
+        }
+        else if (wasExpanded && _wasExpanded && (!isVisible || mode != WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            TrashConfirmationStep = 0;
+            FeedbackMessage = null;
+            StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
+            _isPointerHovering = false;
+            CurrentThumbnail = null;
+
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
+        }
+        else if (!isVisible && !IsActive && _currentThumbnail != null)
+        {
+            CurrentThumbnail = null;
         }
     }
 
@@ -570,10 +597,10 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     {
         base.OnExpand();
 
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
         IsTransient = false;
         TransientDuration = null;
+        _wasExpanded = true;
         TrashConfirmationStep = 0;
 
         OnPropertyChanged(nameof(ShowThumbnailSetting));
@@ -610,11 +637,11 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     public override void OnCollapse()
     {
         base.OnCollapse();
+        _wasExpanded = false;
 
         TrashConfirmationStep = 0;
         FeedbackMessage = null;
-        _feedbackTimer?.Stop();
-        _feedbackTimer = null;
+        StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
         _isPointerHovering = false;
 
         // Release in-memory thumbnail immediately when closing the notice
@@ -644,24 +671,15 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
     private void PauseTransientExpirationForHover()
     {
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
         IsTransient = false;
         TransientDuration = null;
     }
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-
             if (DisplayMode == WidgetDisplayMode.Expanded || _isPointerHovering || !IsTransient)
             {
                 return;
@@ -669,27 +687,25 @@ public sealed class ScreenshotWidget : IslandWidgetBase
 
             CurrentThumbnail = null;
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     private void ShowFeedback(string message, bool collapseOnFinish)
     {
         FeedbackMessage = message;
-        _feedbackTimer?.Stop();
-        _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1100) };
-        _feedbackTimer.Tick += (s, e) =>
-        {
-            _feedbackTimer.Stop();
-            _feedbackTimer = null;
-            FeedbackMessage = null;
-
-            if (collapseOnFinish && DisplayMode == WidgetDisplayMode.Expanded)
+        StartSafeOneShotTimer(
+            () => _feedbackTimer,
+            timer => _feedbackTimer = timer,
+            TimeSpan.FromMilliseconds(1100),
+            () =>
             {
-                WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
-            }
-        };
-        _feedbackTimer.Start();
+                FeedbackMessage = null;
+
+                if (collapseOnFinish && DisplayMode == WidgetDisplayMode.Expanded)
+                {
+                    WeakReferenceMessenger.Default.Send(new CollapseRequestedMessage());
+                }
+            });
     }
 
     public override UserControl? CreateCompactView() => new ScreenshotCompactView { DataContext = this };
@@ -702,11 +718,8 @@ public sealed class ScreenshotWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
-
-            _feedbackTimer?.Stop();
-            _feedbackTimer = null;
+            StopTransientTimer();
+            StopSafeTimer(() => _feedbackTimer, timer => _feedbackTimer = timer);
 
             CurrentThumbnail = null;
 

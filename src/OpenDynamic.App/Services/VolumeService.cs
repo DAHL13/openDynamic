@@ -67,7 +67,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
     private float _volume;
     private bool _isMuted;
-    private bool _isDisposed;
+    private volatile bool _isDisposed;
 
     public float Volume
     {
@@ -153,6 +153,11 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
     private void HookDefaultDevice_NoLock()
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
         try
         {
             // Unhook previous endpoint volume
@@ -333,7 +338,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
     public int OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId)
     {
-        if (flow != DataFlow.Render || (role != Role.Multimedia && role != Role.Console))
+        if (_isDisposed || flow != DataFlow.Render || (role != Role.Multimedia && role != Role.Console))
         {
             return 0;
         }
@@ -342,17 +347,22 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
         _ = Task.Run(() =>
         {
+            if (_isDisposed) return;
+
             float currentVol;
             bool isMuted;
 
             lock (_syncLock)
             {
+                if (_isDisposed) return;
                 HookDefaultDevice_NoLock();
                 currentVol = _volume;
                 isMuted = _isMuted;
             }
 
+            if (_isDisposed) return;
             VolumeChanged?.Invoke(this, new VolumeChangedEventArgs(currentVol, isMuted));
+            if (_isDisposed) return;
             DefaultDeviceChanged?.Invoke(this, EventArgs.Empty);
         });
 
@@ -361,9 +371,19 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
     public int OnDeviceStateChanged(string deviceId, int newState)
     {
+        if (_isDisposed)
+        {
+            return 0;
+        }
+
         // Only re-hook if the currently hooked device changed state or if no device is currently hooked
         lock (_syncLock)
         {
+            if (_isDisposed)
+            {
+                return 0;
+            }
+
             if (!string.IsNullOrEmpty(_currentDeviceId) &&
                 !string.Equals(deviceId, _currentDeviceId, StringComparison.OrdinalIgnoreCase) &&
                 newState != 1)
@@ -375,8 +395,11 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
         Log.Debug("IMMNotificationClient: OnDeviceStateChanged (State: {State})", newState);
         _ = Task.Run(() =>
         {
+            if (_isDisposed) return;
+
             lock (_syncLock)
             {
+                if (_isDisposed) return;
                 HookDefaultDevice_NoLock();
             }
         });
@@ -391,8 +414,18 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
     public int OnDeviceRemoved(string pwstrDeviceId)
     {
+        if (_isDisposed)
+        {
+            return 0;
+        }
+
         lock (_syncLock)
         {
+            if (_isDisposed)
+            {
+                return 0;
+            }
+
             if (!string.IsNullOrEmpty(_currentDeviceId) &&
                 !string.Equals(pwstrDeviceId, _currentDeviceId, StringComparison.OrdinalIgnoreCase))
             {
@@ -403,8 +436,11 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
         Log.Debug("IMMNotificationClient: OnDeviceRemoved for active endpoint");
         _ = Task.Run(() =>
         {
+            if (_isDisposed) return;
+
             lock (_syncLock)
             {
+                if (_isDisposed) return;
                 HookDefaultDevice_NoLock();
             }
         });
@@ -496,6 +532,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
             }
 
             VolumeChanged = null;
+            DefaultDeviceChanged = null;
         }
     }
 }

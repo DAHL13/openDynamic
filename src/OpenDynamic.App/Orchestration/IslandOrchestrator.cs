@@ -526,18 +526,24 @@ public sealed class IslandOrchestrator : IDisposable
                 return;
             }
 
-            _transientTimer = new DispatcherTimer
+            var timer = new DispatcherTimer
             {
                 Interval = delay
             };
-            _transientTimer.Tick += (s, e) =>
+            timer.Tick += (_, _) =>
             {
-                _transientTimer.Stop();
+                timer.Stop();
+                if (!ReferenceEquals(_transientTimer, timer))
+                {
+                    return;
+                }
+
                 _transientTimer = null;
                 Log.Debug("Transient activity lifespan expired. Re-evaluating priorities.");
                 UpdateOrchestration();
             };
-            _transientTimer.Start();
+            _transientTimer = timer;
+            timer.Start();
         }
 
         // Render views with fault isolation and view reuse to eliminate flickering
@@ -550,8 +556,9 @@ public sealed class IslandOrchestrator : IDisposable
 
         if (_activePrimaryWidget != null)
         {
+            var targetPrimary = _activePrimaryWidget;
             if (_currentPrimaryView != null &&
-                _currentPrimaryWidgetId == _activePrimaryWidget.Id &&
+                _currentPrimaryWidgetId == targetPrimary.Id &&
                 _currentPrimaryMode == primaryMode)
             {
                 // Reuse existing view instance to prevent flicker on property updates
@@ -559,10 +566,16 @@ public sealed class IslandOrchestrator : IDisposable
             }
             else
             {
-                primaryView = SafeCreateView(_activePrimaryWidget, primaryMode);
+                primaryView = SafeCreateView(targetPrimary, primaryMode);
+                if (!ReferenceEquals(_activePrimaryWidget, targetPrimary) || _quarantinedWidgetIds.Contains(targetPrimary.Id))
+                {
+                    // Quarantine re-evaluated state safely; avoid touching invalidated widget reference
+                    return;
+                }
+
                 _currentPrimaryView = primaryView;
-                _currentPrimaryWidgetId = _activePrimaryWidget.Id;
-                _currentPrimaryMode = primaryMode;
+                _currentPrimaryWidgetId = primaryView != null ? targetPrimary.Id : null;
+                _currentPrimaryMode = primaryView != null ? primaryMode : null;
             }
         }
         else
@@ -574,19 +587,25 @@ public sealed class IslandOrchestrator : IDisposable
 
         if (_activeSecondaryWidget != null && targetState == IslandState.Split)
         {
+            var targetSecondary = _activeSecondaryWidget;
             const WidgetDisplayMode secondaryMode = WidgetDisplayMode.Split;
             if (_currentSecondaryView != null &&
-                _currentSecondaryWidgetId == _activeSecondaryWidget.Id &&
+                _currentSecondaryWidgetId == targetSecondary.Id &&
                 _currentSecondaryMode == secondaryMode)
             {
                 secondaryView = _currentSecondaryView;
             }
             else
             {
-                secondaryView = SafeCreateView(_activeSecondaryWidget, secondaryMode);
+                secondaryView = SafeCreateView(targetSecondary, secondaryMode);
+                if (!ReferenceEquals(_activeSecondaryWidget, targetSecondary) || _quarantinedWidgetIds.Contains(targetSecondary.Id))
+                {
+                    return;
+                }
+
                 _currentSecondaryView = secondaryView;
-                _currentSecondaryWidgetId = _activeSecondaryWidget.Id;
-                _currentSecondaryMode = secondaryMode;
+                _currentSecondaryWidgetId = secondaryView != null ? targetSecondary.Id : null;
+                _currentSecondaryMode = secondaryView != null ? secondaryMode : null;
             }
         }
         else
@@ -696,6 +715,15 @@ public sealed class IslandOrchestrator : IDisposable
             _quarantinedWidgetIds.Add(widget.Id);
         }
 
+        if (ReferenceEquals(_activePrimaryWidget, widget) || _activePrimaryWidget?.Id == widget.Id)
+        {
+            _activePrimaryWidget = null;
+        }
+        if (ReferenceEquals(_activeSecondaryWidget, widget) || _activeSecondaryWidget?.Id == widget.Id)
+        {
+            _activeSecondaryWidget = null;
+        }
+
         if (_currentPrimaryWidgetId == widget.Id)
         {
             _currentPrimaryView = null;
@@ -720,8 +748,20 @@ public sealed class IslandOrchestrator : IDisposable
 
         Log.Warning("Widget '{WidgetId}' has been quarantined due to an unhandled exception.", widget.Id);
 
-        // Re-evaluate orchestration without the broken widget
-        DispatchToUIThread(UpdateOrchestration);
+        // Re-evaluate orchestration asynchronously without the broken widget
+        DispatchAsyncToUIThread(UpdateOrchestration);
+    }
+
+    private static void DispatchAsyncToUIThread(Action action)
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher)
+        {
+            dispatcher.InvokeAsync(action);
+        }
+        else
+        {
+            action();
+        }
     }
 
     /// <summary>

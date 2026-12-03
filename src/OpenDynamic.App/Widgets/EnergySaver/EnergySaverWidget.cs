@@ -23,8 +23,6 @@ public sealed class EnergySaverWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     private string _title = "Ahorro de energía";
     private string _subtitle = "Optimizando consumo";
     private bool _isEnergySaverOn;
@@ -106,8 +104,7 @@ public sealed class EnergySaverWidget : IslandWidgetBase
 
             if (DisplayMode == WidgetDisplayMode.Expanded || _wasExpanded)
             {
-                _transientTimer?.Stop();
-                _transientTimer = null;
+                StopTransientTimer();
                 IsTransient = false;
                 TransientDuration = null;
                 return;
@@ -130,22 +127,28 @@ public sealed class EnergySaverWidget : IslandWidgetBase
     {
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == WidgetDisplayMode.Expanded)
+        if (mode == WidgetDisplayMode.Expanded && isVisible)
         {
             // Immediately stop any transient timer and pause transient status while expanded
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             IsTransient = false;
             TransientDuration = null;
             _wasExpanded = true;
+        }
+        else if (_wasExpanded && (!isVisible || mode != WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
         }
     }
 
     public override void OnExpand()
     {
         base.OnExpand();
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
         IsTransient = false;
         TransientDuration = null;
         _wasExpanded = true;
@@ -165,16 +168,8 @@ public sealed class EnergySaverWidget : IslandWidgetBase
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-
             if (DisplayMode == WidgetDisplayMode.Expanded || !IsTransient || _wasExpanded)
             {
                 Log.Debug("EnergySaverWidget: Transient lifespan expired while in Expanded mode; keeping open.");
@@ -183,8 +178,7 @@ public sealed class EnergySaverWidget : IslandWidgetBase
 
             Log.Debug("EnergySaverWidget: Transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     public override UserControl? CreateCompactView() => new EnergySaverCompactView { DataContext = this };
@@ -197,8 +191,7 @@ public sealed class EnergySaverWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _energySaverService.AlertTriggered -= OnEnergySaverAlertTriggered;
         }
 

@@ -551,6 +551,57 @@ public static class NativeMethods
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     public static extern int SHFileOperationW(ref SHFILEOPSTRUCTW lpFileOp);
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern IntPtr ILCreateFromPathW([MarshalAs(UnmanagedType.LPWStr)] string pszPath);
+
+    [DllImport("shell32.dll", ExactSpelling = true)]
+    public static extern void ILFree(IntPtr pidl);
+
+    [DllImport("shell32.dll", ExactSpelling = true)]
+    public static extern int SHOpenFolderAndSelectItems(IntPtr pidlFolder, uint cidl, IntPtr[]? apidl, uint dwFlags);
+
+    /// <summary>
+    /// Opens Windows File Explorer cleanly via Shell PIDL API and selects the specified file
+    /// without relying on string-concatenated command-line arguments.
+    /// </summary>
+    public static bool RevealFileInExplorer(string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath))
+        {
+            return false;
+        }
+
+        IntPtr pidl = IntPtr.Zero;
+        try
+        {
+            string normalizedPath = System.IO.Path.GetFullPath(fullPath);
+            if (!System.IO.Path.IsPathFullyQualified(normalizedPath) || !System.IO.File.Exists(normalizedPath))
+            {
+                return false;
+            }
+
+            pidl = ILCreateFromPathW(normalizedPath);
+            if (pidl == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            // Per Win32 documentation, passing the item's full PIDL with cidl=0 selects it inside its parent folder.
+            return SHOpenFolderAndSelectItems(pidl, 0, null, 0) == 0;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (pidl != IntPtr.Zero)
+            {
+                ILFree(pidl);
+            }
+        }
+    }
+
     /// <summary>
     /// Moves the specified file to the Windows Recycle Bin using SHFileOperationW with FOF_ALLOWUNDO.
     /// Never performs a permanent deletion; requires a fully-qualified path.

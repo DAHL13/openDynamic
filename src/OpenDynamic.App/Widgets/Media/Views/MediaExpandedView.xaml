@@ -155,6 +155,8 @@
                     Cursor="Hand"
                     MouseLeftButtonDown="OnProgressTrackClicked"
                     MouseMove="OnProgressTrackMouseMove"
+                    MouseLeftButtonUp="OnProgressTrackMouseUp"
+                    LostMouseCapture="OnProgressTrackLostMouseCapture"
                     AutomationProperties.Name="Progreso de reproducción"
                     AutomationProperties.HelpText="Haz clic o arrastra para cambiar la posición de reproducción">
                 <Grid Height="4" VerticalAlignment="Center">
@@ -276,6 +278,9 @@
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+                                    <Setter TargetName="circleBorder" Property="Background" Value="{DynamicResource AppAccentBrush}" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsPlaying}" Value="True">
                                     <Setter TargetName="playPath" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="pausePath" Property="Visibility" Value="Visible" />

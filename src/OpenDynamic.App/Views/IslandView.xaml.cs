@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using CommunityToolkit.Mvvm.Messaging;
+using OpenDynamic.App.Infrastructure;
 using OpenDynamic.App.Widgets.Messages;
 using OpenDynamic.Core.Animation;
 using OpenDynamic.Core.State;
@@ -45,6 +46,18 @@ public partial class IslandView : UserControl
     public IslandView()
     {
         InitializeComponent();
+        Loaded += (_, _) => AccessibilityThemeManager.ThemeChanged += OnThemeChanged;
+        Unloaded += (_, _) => AccessibilityThemeManager.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged(object? sender, bool isHighContrast)
+    {
+        if (isHighContrast)
+        {
+            _isAccentApplied = false;
+            _currentAccentColor = null;
+            ApplyAccentBorder(null);
+        }
     }
 
     /// <summary>
@@ -209,12 +222,13 @@ public partial class IslandView : UserControl
     /// Updates the satellite capsule layout, dimensions, and child presentation.
     /// Satellite height is strictly locked at 36 DIP (SatelliteDiameter), completely decoupled
     /// from the main notch animations (Expanded ~160 DIP, Compact 36 DIP).
-    /// In Split mode with privacy indicators active, dynamically widens to 56 DIP to place dots
-    /// to the right of the secondary widget (CPU/Timer) with zero overlap.
+    /// In Split mode with privacy indicators active, dynamically widens to 52 DIP (1 dot) or 62 DIP (2 dots) to place dots
+    /// to the right of the secondary widget (CPU/Timer) with zero overlap or clipping.
     /// </summary>
     private void UpdateSatelliteLayout()
     {
         bool hasActivePrivacy = _isCameraActive || _isMicrophoneActive;
+        bool hasBothPrivacyIndicators = _isCameraActive && _isMicrophoneActive;
         bool isSplitMode = _currentState == IslandState.Split && _hasSecondarySplitView;
 
         if (hasActivePrivacy || isSplitMode)
@@ -242,12 +256,13 @@ public partial class IslandView : UserControl
 
                 if (hasActivePrivacy)
                 {
-                    // Coexistence: widen satellite to 56 DIP to place dots to the right of secondary view without overlap
-                    SatelliteBorder.Width = 56.0;
+                    // Coexistence: 36 DIP secondary view + (10 DIP per dot) + 4 DIP right margin + 2 DIP border.
+                    double satWidth = hasBothPrivacyIndicators ? 62.0 : 52.0;
+                    SatelliteBorder.Width = satWidth;
                     PrivacySatellitePanel.Visibility = Visibility.Visible;
                     PrivacySatellitePanel.Margin = new Thickness(0, 0, 4, 0);
 
-                    double innerSatWidth = 54.0;
+                    double innerSatWidth = satWidth - 2.0;
                     SecondaryContentContainer.Clip = CreateNotchClipGeometry(innerSatWidth, 35.0, 13.0);
                 }
                 else
@@ -324,7 +339,7 @@ public partial class IslandView : UserControl
         {
             From = SatelliteBorder.Opacity,
             To = 0.0,
-            Duration = TimeSpan.FromMilliseconds(180),
+            Duration = TimeSpan.FromMilliseconds(_currentMotionProfile.CrossFadeOutDurationMs),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
 
@@ -376,6 +391,7 @@ public partial class IslandView : UserControl
     }
 
     private readonly Dictionary<ContentControl, int> _transitionVersions = new();
+    private readonly Dictionary<ContentControl, UserControl?> _transitionTargets = new();
 
     /// <summary>
     /// Smoothly swaps content on a ContentControl using opacity cross-fade according to the active motion profile.
@@ -383,13 +399,18 @@ public partial class IslandView : UserControl
     /// </summary>
     private void TransitionContent(ContentControl container, UserControl? newContent)
     {
-        if (ReferenceEquals(container.Content, newContent))
+        bool alreadyTargeted = _transitionTargets.TryGetValue(container, out var pendingTarget)
+            ? ReferenceEquals(pendingTarget, newContent)
+            : ReferenceEquals(container.Content, newContent);
+
+        if (alreadyTargeted)
         {
             return;
         }
 
         int version = _transitionVersions.TryGetValue(container, out int currentVersion) ? currentVersion + 1 : 1;
         _transitionVersions[container] = version;
+        _transitionTargets[container] = newContent;
 
         int outMs = _currentMotionProfile.CrossFadeOutDurationMs;
         int inMs = _currentMotionProfile.CrossFadeInDurationMs;
@@ -402,29 +423,38 @@ public partial class IslandView : UserControl
             return;
         }
 
+        // Switching back to content that is still present (e.g., mid-fade-out): cancel fade-out and restore opacity
+        if (ReferenceEquals(container.Content, newContent))
+        {
+            FadeInContent(container, container.Opacity, version, inMs);
+            return;
+        }
+
         if (container.Content == null)
         {
-            // First time presenting: fade in directly
             container.Content = newContent;
             if (newContent != null)
             {
-                var fadeIn = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(inMs));
-                fadeIn.Completed += (_, _) =>
-                {
-                    if (_transitionVersions.TryGetValue(container, out int activeVersion) && activeVersion == version)
-                    {
-                        container.BeginAnimation(OpacityProperty, null);
-                        container.Opacity = 1.0;
-                    }
-                };
-                container.BeginAnimation(OpacityProperty, fadeIn);
+                FadeInContent(container, 0.0, version, inMs);
+            }
+            else
+            {
+                container.BeginAnimation(OpacityProperty, null);
+                container.Opacity = 1.0;
             }
             return;
         }
 
         if (newContent == null)
         {
-            // Fading out
+            if (outMs <= 0)
+            {
+                container.BeginAnimation(OpacityProperty, null);
+                container.Content = null;
+                container.Opacity = 1.0;
+                return;
+            }
+
             var fadeOut = new DoubleAnimation(container.Opacity, 0.0, TimeSpan.FromMilliseconds(outMs));
             fadeOut.Completed += (_, _) =>
             {
@@ -439,7 +469,13 @@ public partial class IslandView : UserControl
             return;
         }
 
-        // Fade out current, swap, and fade in new
+        if (outMs <= 0)
+        {
+            container.Content = newContent;
+            FadeInContent(container, 0.0, version, inMs);
+            return;
+        }
+
         var crossFadeOut = new DoubleAnimation(container.Opacity, 0.0, TimeSpan.FromMilliseconds(outMs));
         crossFadeOut.Completed += (_, _) =>
         {
@@ -449,18 +485,30 @@ public partial class IslandView : UserControl
             }
 
             container.Content = newContent;
-            var crossFadeIn = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(inMs));
-            crossFadeIn.Completed += (_, _) =>
-            {
-                if (_transitionVersions.TryGetValue(container, out int inVersion) && inVersion == version)
-                {
-                    container.BeginAnimation(OpacityProperty, null);
-                    container.Opacity = 1.0;
-                }
-            };
-            container.BeginAnimation(OpacityProperty, crossFadeIn);
+            FadeInContent(container, 0.0, version, inMs);
         };
         container.BeginAnimation(OpacityProperty, crossFadeOut);
+    }
+
+    private void FadeInContent(ContentControl container, double fromOpacity, int version, int inMs)
+    {
+        if (inMs <= 0)
+        {
+            container.BeginAnimation(OpacityProperty, null);
+            container.Opacity = 1.0;
+            return;
+        }
+
+        var fadeIn = new DoubleAnimation(fromOpacity, 1.0, TimeSpan.FromMilliseconds(inMs));
+        fadeIn.Completed += (_, _) =>
+        {
+            if (_transitionVersions.TryGetValue(container, out int inVersion) && inVersion == version)
+            {
+                container.BeginAnimation(OpacityProperty, null);
+                container.Opacity = 1.0;
+            }
+        };
+        container.BeginAnimation(OpacityProperty, fadeIn);
     }
 
     private Color? _currentAccentColor;
@@ -479,6 +527,11 @@ public partial class IslandView : UserControl
     /// </summary>
     public void ApplyAccentBorder(Color? accentColor)
     {
+        if (SystemParameters.HighContrast || AccessibilityThemeManager.IsHighContrast)
+        {
+            accentColor = null;
+        }
+
         // Cancel and decouple any previous animation on Border.BorderBrushProperty (WPF priority rule)
         MainCapsuleBorder.BeginAnimation(Border.BorderBrushProperty, null);
         SatelliteBorder.BeginAnimation(Border.BorderBrushProperty, null);

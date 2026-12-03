@@ -12,6 +12,7 @@ public sealed class StopwatchController : IStopwatchController
 {
     public const int MaxLaps = 999;
 
+    private readonly object _syncLock = new();
     private readonly TimeProvider _timeProvider;
     private readonly List<StopwatchLap> _laps = new();
     private ReadOnlyCollection<StopwatchLap> _cachedReadOnlyLaps;
@@ -22,20 +23,17 @@ public sealed class StopwatchController : IStopwatchController
     private TimeSpan _lastLapSplit = TimeSpan.Zero;
     private int _totalLapsRecorded;
 
-    public StopwatchState State => _state;
-    public IReadOnlyList<StopwatchLap> Laps => _cachedReadOnlyLaps;
+    public StopwatchState State { get { lock (_syncLock) return _state; } }
+    public IReadOnlyList<StopwatchLap> Laps { get { lock (_syncLock) return _cachedReadOnlyLaps; } }
 
     public TimeSpan ElapsedTime
     {
         get
         {
-            if (_state == StopwatchState.Running && _sessionStartUtc.HasValue)
+            lock (_syncLock)
             {
-                var now = _timeProvider.GetUtcNow();
-                var delta = now - _sessionStartUtc.Value;
-                return _accumulated + (delta > TimeSpan.Zero ? delta : TimeSpan.Zero);
+                return GetElapsedTime_NoLock();
             }
-            return _accumulated;
         }
     }
 
@@ -43,13 +41,25 @@ public sealed class StopwatchController : IStopwatchController
     {
         get
         {
-            var total = ElapsedTime;
-            var lapTime = total - _lastLapSplit;
-            return lapTime >= TimeSpan.Zero ? lapTime : TimeSpan.Zero;
+            lock (_syncLock)
+            {
+                var total = GetElapsedTime_NoLock();
+                var lapTime = total - _lastLapSplit;
+                return lapTime >= TimeSpan.Zero ? lapTime : TimeSpan.Zero;
+            }
         }
     }
 
-    public StopwatchSnapshot CurrentSnapshot => CreateSnapshot();
+    public StopwatchSnapshot CurrentSnapshot
+    {
+        get
+        {
+            lock (_syncLock)
+            {
+                return CreateSnapshot_NoLock();
+            }
+        }
+    }
 
     public event EventHandler<StopwatchSnapshot>? Tick;
     public event EventHandler<StopwatchLap>? LapRecorded;
@@ -65,24 +75,31 @@ public sealed class StopwatchController : IStopwatchController
     /// </summary>
     public void Start()
     {
-        if (_state == StopwatchState.Running) return;
-
-        if (_state == StopwatchState.Paused)
+        StopwatchSnapshot snapshot;
+        lock (_syncLock)
         {
-            Resume();
-            return;
+            if (_state == StopwatchState.Running) return;
+
+            if (_state == StopwatchState.Paused)
+            {
+                _sessionStartUtc = _timeProvider.GetUtcNow();
+                _state = StopwatchState.Running;
+                snapshot = CreateSnapshot_NoLock();
+            }
+            else
+            {
+                // Start from stopped state
+                _accumulated = TimeSpan.Zero;
+                _lastLapSplit = TimeSpan.Zero;
+                _laps.Clear();
+                _totalLapsRecorded = 0;
+                _cachedReadOnlyLaps = _laps.AsReadOnly();
+                _sessionStartUtc = _timeProvider.GetUtcNow();
+                _state = StopwatchState.Running;
+                snapshot = CreateSnapshot_NoLock();
+            }
         }
 
-        // Start from stopped state
-        _accumulated = TimeSpan.Zero;
-        _lastLapSplit = TimeSpan.Zero;
-        _laps.Clear();
-        _totalLapsRecorded = 0;
-        _cachedReadOnlyLaps = _laps.AsReadOnly();
-        _sessionStartUtc = _timeProvider.GetUtcNow();
-        _state = StopwatchState.Running;
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
     }
 
@@ -91,19 +108,24 @@ public sealed class StopwatchController : IStopwatchController
     /// </summary>
     public void Pause()
     {
-        if (_state != StopwatchState.Running) return;
-
-        var now = _timeProvider.GetUtcNow();
-        if (_sessionStartUtc.HasValue)
+        StopwatchSnapshot snapshot;
+        lock (_syncLock)
         {
-            var delta = now - _sessionStartUtc.Value;
-            _accumulated += delta > TimeSpan.Zero ? delta : TimeSpan.Zero;
+            if (_state != StopwatchState.Running) return;
+
+            var now = _timeProvider.GetUtcNow();
+            if (_sessionStartUtc.HasValue)
+            {
+                var delta = now - _sessionStartUtc.Value;
+                _accumulated += delta > TimeSpan.Zero ? delta : TimeSpan.Zero;
+            }
+
+            _sessionStartUtc = null;
+            _state = StopwatchState.Paused;
+
+            snapshot = CreateSnapshot_NoLock();
         }
 
-        _sessionStartUtc = null;
-        _state = StopwatchState.Paused;
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
     }
 
@@ -112,12 +134,17 @@ public sealed class StopwatchController : IStopwatchController
     /// </summary>
     public void Resume()
     {
-        if (_state != StopwatchState.Paused) return;
+        StopwatchSnapshot snapshot;
+        lock (_syncLock)
+        {
+            if (_state != StopwatchState.Paused) return;
 
-        _sessionStartUtc = _timeProvider.GetUtcNow();
-        _state = StopwatchState.Running;
+            _sessionStartUtc = _timeProvider.GetUtcNow();
+            _state = StopwatchState.Running;
 
-        var snapshot = CreateSnapshot();
+            snapshot = CreateSnapshot_NoLock();
+        }
+
         Tick?.Invoke(this, snapshot);
     }
 
@@ -126,15 +153,20 @@ public sealed class StopwatchController : IStopwatchController
     /// </summary>
     public void Reset()
     {
-        _accumulated = TimeSpan.Zero;
-        _sessionStartUtc = null;
-        _lastLapSplit = TimeSpan.Zero;
-        _laps.Clear();
-        _totalLapsRecorded = 0;
-        _cachedReadOnlyLaps = _laps.AsReadOnly();
-        _state = StopwatchState.Stopped;
+        StopwatchSnapshot snapshot;
+        lock (_syncLock)
+        {
+            _accumulated = TimeSpan.Zero;
+            _sessionStartUtc = null;
+            _lastLapSplit = TimeSpan.Zero;
+            _laps.Clear();
+            _totalLapsRecorded = 0;
+            _cachedReadOnlyLaps = _laps.AsReadOnly();
+            _state = StopwatchState.Stopped;
 
-        var snapshot = CreateSnapshot();
+            snapshot = CreateSnapshot_NoLock();
+        }
+
         Tick?.Invoke(this, snapshot);
     }
 
@@ -143,40 +175,45 @@ public sealed class StopwatchController : IStopwatchController
     /// </summary>
     public StopwatchLap Lap()
     {
-        if (_state == StopwatchState.Stopped)
+        StopwatchLap lap;
+        StopwatchSnapshot snapshot;
+
+        lock (_syncLock)
         {
-            // If stopped at zero, return zero lap or ignore
-            var zeroLap = new StopwatchLap(1, TimeSpan.Zero, TimeSpan.Zero, "00:00.00", "00:00.00");
-            return zeroLap;
+            if (_state == StopwatchState.Stopped)
+            {
+                // If stopped at zero, return zero lap or ignore
+                return new StopwatchLap(1, TimeSpan.Zero, TimeSpan.Zero, "00:00.00", "00:00.00");
+            }
+
+            var total = GetElapsedTime_NoLock();
+            var lapDuration = total - _lastLapSplit;
+            if (lapDuration < TimeSpan.Zero)
+            {
+                lapDuration = TimeSpan.Zero;
+            }
+
+            _lastLapSplit = total;
+            int lapNumber = ++_totalLapsRecorded;
+
+            lap = new StopwatchLap(
+                lapNumber,
+                lapDuration,
+                total,
+                FormatPrecise(lapDuration),
+                FormatPrecise(total));
+
+            if (_laps.Count >= MaxLaps)
+            {
+                _laps.RemoveAt(0);
+            }
+
+            _laps.Add(lap);
+            _cachedReadOnlyLaps = _laps.ToList().AsReadOnly();
+            snapshot = CreateSnapshot_NoLock();
         }
 
-        var total = ElapsedTime;
-        var lapDuration = total - _lastLapSplit;
-        if (lapDuration < TimeSpan.Zero)
-        {
-            lapDuration = TimeSpan.Zero;
-        }
-
-        _lastLapSplit = total;
-        int lapNumber = ++_totalLapsRecorded;
-
-        var lap = new StopwatchLap(
-            lapNumber,
-            lapDuration,
-            total,
-            FormatPrecise(lapDuration),
-            FormatPrecise(total));
-
-        if (_laps.Count >= MaxLaps)
-        {
-            _laps.RemoveAt(0);
-        }
-
-        _laps.Add(lap);
-        _cachedReadOnlyLaps = _laps.ToList().AsReadOnly();
         LapRecorded?.Invoke(this, lap);
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
 
         return lap;
@@ -187,14 +224,30 @@ public sealed class StopwatchController : IStopwatchController
     /// </summary>
     public StopwatchSnapshot UpdateTick()
     {
-        var snapshot = CreateSnapshot();
+        StopwatchSnapshot snapshot;
+        lock (_syncLock)
+        {
+            snapshot = CreateSnapshot_NoLock();
+        }
+
         Tick?.Invoke(this, snapshot);
         return snapshot;
     }
 
-    private StopwatchSnapshot CreateSnapshot()
+    private TimeSpan GetElapsedTime_NoLock()
     {
-        var elapsed = ElapsedTime;
+        if (_state == StopwatchState.Running && _sessionStartUtc.HasValue)
+        {
+            var now = _timeProvider.GetUtcNow();
+            var delta = now - _sessionStartUtc.Value;
+            return _accumulated + (delta > TimeSpan.Zero ? delta : TimeSpan.Zero);
+        }
+        return _accumulated;
+    }
+
+    private StopwatchSnapshot CreateSnapshot_NoLock()
+    {
+        var elapsed = GetElapsedTime_NoLock();
         var currentLap = elapsed - _lastLapSplit;
         if (currentLap < TimeSpan.Zero)
         {
@@ -217,8 +270,8 @@ public sealed class StopwatchController : IStopwatchController
     public static string FormatElapsed(TimeSpan time)
     {
         if (time < TimeSpan.Zero) time = TimeSpan.Zero;
-        int totalSeconds = (int)time.TotalSeconds;
-        int hours = totalSeconds / 3600;
+        long totalSeconds = (long)time.TotalSeconds;
+        long hours = totalSeconds / 3600;
 
         return hours > 0
             ? FormatStandard(time)
@@ -232,10 +285,10 @@ public sealed class StopwatchController : IStopwatchController
     {
         if (time < TimeSpan.Zero) time = TimeSpan.Zero;
         int centiseconds = time.Milliseconds / 10;
-        int totalSeconds = (int)time.TotalSeconds;
-        int hours = totalSeconds / 3600;
-        int minutes = (totalSeconds % 3600) / 60;
-        int seconds = totalSeconds % 60;
+        long totalSeconds = (long)time.TotalSeconds;
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
 
         return hours > 0
             ? $"{hours}:{minutes:D2}:{seconds:D2}.{centiseconds:D2}"
@@ -248,10 +301,10 @@ public sealed class StopwatchController : IStopwatchController
     public static string FormatStandard(TimeSpan time)
     {
         if (time < TimeSpan.Zero) time = TimeSpan.Zero;
-        int totalSeconds = (int)time.TotalSeconds;
-        int hours = totalSeconds / 3600;
-        int minutes = (totalSeconds % 3600) / 60;
-        int seconds = totalSeconds % 60;
+        long totalSeconds = (long)time.TotalSeconds;
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
 
         return hours > 0
             ? $"{hours}:{minutes:D2}:{seconds:D2}"

@@ -72,7 +72,9 @@ public sealed class ScreenshotHistory
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
         _capacity = Math.Clamp(capacity, MinCapacity, MaxCapacity);
-        _retentionDuration = retentionDuration ?? DefaultRetentionDuration;
+        _retentionDuration = retentionDuration.HasValue && retentionDuration.Value > TimeSpan.Zero
+            ? retentionDuration.Value
+            : DefaultRetentionDuration;
         _fileExistsProbe = fileExistsProbe ?? File.Exists;
     }
 
@@ -118,15 +120,37 @@ public sealed class ScreenshotHistory
     /// </summary>
     public IReadOnlyList<ScreenshotEntry> GetRecentEntries()
     {
+        List<(string FilePath, DateTimeOffset CapturedAtUtc)> snapshot;
         lock (_syncLock)
         {
             PurgeExpiredInternal(_timeProvider.GetUtcNow());
+            if (_entries.Count == 0)
+            {
+                return [];
+            }
 
+            snapshot = new List<(string, DateTimeOffset)>(_entries.Count);
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                snapshot.Add((_entries[i].FilePath, _entries[i].CapturedAtUtc));
+            }
+        }
+
+        // Run filesystem existence checks outside _syncLock to keep writers unblocked on slow I/O.
+        var results = new Dictionary<(string FilePath, DateTimeOffset CapturedAtUtc), bool>(snapshot.Count);
+        foreach (var item in snapshot)
+        {
+            results[item] = SafeFileExists(item.FilePath);
+        }
+
+        lock (_syncLock)
+        {
+            PurgeExpiredInternal(_timeProvider.GetUtcNow());
             for (int i = 0; i < _entries.Count; i++)
             {
                 var current = _entries[i];
-                bool available = SafeFileExists(current.FilePath);
-                if (current.IsAvailable != available)
+                if (results.TryGetValue((current.FilePath, current.CapturedAtUtc), out bool available) &&
+                    current.IsAvailable != available)
                 {
                     _entries[i] = current with { IsAvailable = available };
                 }

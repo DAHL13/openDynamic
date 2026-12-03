@@ -169,4 +169,52 @@ public sealed class NetworkAlertPolicyTests
         Assert.Single(alerts);
         Assert.Equal(NetworkState.Disconnected, alerts[0].State);
     }
+
+    [Fact]
+    public void LifecycleMethodsAfterDispose_DoNotThrowAndPruneRetainsRecentCooldowns()
+    {
+        var clock = new FakeTimeProvider();
+        var policy = new NetworkAlertPolicy(
+            clock,
+            debounceDuration: TimeSpan.FromMilliseconds(50),
+            cooldownDuration: TimeSpan.FromSeconds(10),
+            suspendSuppressionDuration: TimeSpan.FromSeconds(1));
+
+        var alerts = new List<NetworkSnapshot>();
+        policy.AlertTriggered += (_, snap) => alerts.Add(snap);
+
+        policy.Initialize(new NetworkSnapshot(NetworkState.Connected, "Init_Net", NetworkType.WiFi));
+
+        // Emit > MaxAlertHistoryEntries distinct networks over 6 seconds (within 10s cooldown)
+        // First advance 6s for older half, then emit fresh half within 1s
+        for (int i = 0; i < 80; i++)
+        {
+            policy.ProcessSnapshot(new NetworkSnapshot(NetworkState.Connected, $"Old_{i}", NetworkType.WiFi));
+            clock.Advance(TimeSpan.FromMilliseconds(60));
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(6)); // Old_* now expired (> 10s? Wait ~4.8+6 = 10.8s)
+        var recent = new NetworkSnapshot(NetworkState.Connected, "Recent_Net", NetworkType.WiFi);
+        for (int i = 0; i < 60; i++)
+        {
+            policy.ProcessSnapshot(new NetworkSnapshot(NetworkState.Connected, $"Mid_{i}", NetworkType.WiFi));
+            clock.Advance(TimeSpan.FromMilliseconds(60));
+        }
+
+        policy.ProcessSnapshot(recent);
+        clock.Advance(TimeSpan.FromMilliseconds(60));
+        int countAfterRecent = alerts.Count;
+
+        // Re-emitting Recent_Net after switching temporarily must still respect cooldown
+        policy.ProcessSnapshot(new NetworkSnapshot(NetworkState.Connected, "Other_Net", NetworkType.WiFi));
+        clock.Advance(TimeSpan.FromMilliseconds(60));
+        policy.ProcessSnapshot(recent);
+        clock.Advance(TimeSpan.FromMilliseconds(60));
+        Assert.Equal(countAfterRecent + 1, alerts.Count); // Only Other_Net emitted, Recent_Net stayed cooled down
+
+        policy.Dispose();
+        policy.Initialize(NetworkSnapshot.Disconnected);
+        policy.NotifyResumedFromSuspend();
+        policy.NotifySuspended();
+    }
 }

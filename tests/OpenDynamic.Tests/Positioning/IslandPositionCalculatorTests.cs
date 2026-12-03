@@ -293,6 +293,25 @@ public class IslandPositionCalculatorTests
         bool result = IslandPositionCalculator.IsPointInRestingSensorZone(x, y, windowWidthDip: 640.0, capsuleWidthDip: 240.0, sensorHeightDip: 44.0);
         Assert.Equal(expected, result);
     }
+
+    [Fact]
+    public void CalculatePlacement_NonFiniteParameters_ThrowsArgumentOutOfRangeException()
+    {
+        var monitor = new MonitorArea(0, 0, 1920, 1080);
+        var dpi = new DisplayDpi(96, 96);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            IslandPositionCalculator.CalculatePlacement(monitor, dpi, new WindowDimensions(double.NaN, 100)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            IslandPositionCalculator.CalculatePlacement(monitor, new DisplayDpi(double.PositiveInfinity, 96)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            IslandPositionCalculator.CalculatePlacement(monitor, dpi, topMarginDip: double.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            IslandPositionCalculator.CalculatePlacement(monitor, dpi, offsetXDip: double.PositiveInfinity));
+
+        Assert.False(IslandPositionCalculator.IsPointInRestingSensorZone(double.NaN, 10.0));
+        Assert.False(IslandPositionCalculator.IsPointInRestingSensorZone(320.0, 10.0, windowWidthDip: double.PositiveInfinity));
+    }
 }
 
 

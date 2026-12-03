@@ -8,6 +8,7 @@ namespace OpenDynamic.Core.Timer;
 public sealed class TimerCollection : ITimerCollection, IDisposable
 {
     public const int DefaultMaxTimers = 5;
+    private static readonly TimeSpan MaxTimerDueTime = TimeSpan.FromMilliseconds(uint.MaxValue - 2);
 
     private readonly TimeProvider _timeProvider;
     private readonly int _maxTimers;
@@ -133,24 +134,12 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
         TimerController timer;
         lock (_lock)
         {
-            if (_timers.Count >= _maxTimers)
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (!TryAddTimer_NoLock(label, duration, mode, out timer!))
             {
                 throw new InvalidOperationException($"Cannot add more than {_maxTimers} timers.");
             }
-
-            timer = new TimerController(
-                _timeProvider,
-                defaultStandardDuration: duration,
-                pomodoroWorkDuration: _pomodoroWorkDuration,
-                pomodoroBreakDuration: _pomodoroBreakDuration,
-                id: Guid.NewGuid().ToString("N"),
-                label: string.IsNullOrWhiteSpace(label) ? $"Temporizador {_timers.Count + 1}" : label);
-
-            timer.SetMode(mode, duration);
-            HookTimer(timer);
-            _timers.Add(timer);
-
-            ScheduleNextCompletion();
         }
 
         TimersChanged?.Invoke(this, EventArgs.Empty);
@@ -159,31 +148,56 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
 
     public bool TryAddTimer(string label, TimeSpan duration, out TimerController? timer, TimerMode mode = TimerMode.Standard)
     {
+        bool added;
         lock (_lock)
         {
-            if (_timers.Count >= _maxTimers)
+            if (_disposed)
             {
                 timer = null;
                 return false;
             }
+
+            added = TryAddTimer_NoLock(label, duration, mode, out timer);
         }
 
-        try
+        if (added)
         {
-            timer = AddTimer(label, duration, mode);
-            return true;
+            TimersChanged?.Invoke(this, EventArgs.Empty);
         }
-        catch (InvalidOperationException)
+
+        return added;
+    }
+
+    private bool TryAddTimer_NoLock(string label, TimeSpan duration, TimerMode mode, out TimerController? timer)
+    {
+        if (_timers.Count >= _maxTimers)
         {
             timer = null;
             return false;
         }
+
+        timer = new TimerController(
+            _timeProvider,
+            defaultStandardDuration: duration,
+            pomodoroWorkDuration: _pomodoroWorkDuration,
+            pomodoroBreakDuration: _pomodoroBreakDuration,
+            id: Guid.NewGuid().ToString("N"),
+            label: string.IsNullOrWhiteSpace(label) ? $"Temporizador {_timers.Count + 1}" : label);
+
+        timer.SetMode(mode, duration);
+        HookTimer(timer);
+        _timers.Add(timer);
+
+        ScheduleNextCompletion_NoLock();
+        return true;
     }
 
     public bool RemoveTimer(string id)
     {
         lock (_lock)
         {
+            if (_disposed) return false;
+
             var timer = _timers.FirstOrDefault(t => t.Id == id);
             if (timer == null) return false;
 
@@ -199,7 +213,7 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
                 _timers.Add(replacement);
             }
 
-            ScheduleNextCompletion();
+            ScheduleNextCompletion_NoLock();
         }
 
         TimersChanged?.Invoke(this, EventArgs.Empty);
@@ -243,6 +257,11 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
         List<TimerController> timersCopy;
         lock (_lock)
         {
+            if (_disposed)
+            {
+                return CreateDisposedFallbackSnapshot();
+            }
+
             _isBatchUpdating = true;
             timersCopy = _timers.ToList();
         }
@@ -265,13 +284,24 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
             }
         }
 
-        ScheduleNextCompletion();
+        TimerSnapshot snapshot;
+        lock (_lock)
+        {
+            if (_disposed)
+            {
+                return CreateDisposedFallbackSnapshot();
+            }
 
-        var primary = PrimaryTimer;
-        var snapshot = primary.CurrentSnapshot;
+            ScheduleNextCompletion_NoLock();
+            snapshot = PrimaryTimer.CurrentSnapshot;
+        }
+
         Tick?.Invoke(this, snapshot);
         return snapshot;
     }
+
+    private static TimerSnapshot CreateDisposedFallbackSnapshot() =>
+        new(TimeSpan.Zero, TimeSpan.Zero, null, TimerMode.Standard, TimerState.Stopped, "00:00", 0.0, 1.0, "Temporizador", "primary");
 
     private void HookTimer(TimerController timer)
     {
@@ -325,13 +355,21 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
         bool isBatch;
         lock (_lock)
         {
+            if (_disposed) return;
             isBatch = _isBatchUpdating;
         }
 
         if (!isBatch)
         {
-            ScheduleNextCompletion();
-            Tick?.Invoke(this, PrimaryTimer.CurrentSnapshot);
+            TimerSnapshot primarySnapshot;
+            lock (_lock)
+            {
+                if (_disposed) return;
+                ScheduleNextCompletion_NoLock();
+                primarySnapshot = PrimaryTimer.CurrentSnapshot;
+            }
+
+            Tick?.Invoke(this, primarySnapshot);
         }
     }
 
@@ -339,47 +377,60 @@ public sealed class TimerCollection : ITimerCollection, IDisposable
     {
         lock (_lock)
         {
-            if (_disposed) return;
+            ScheduleNextCompletion_NoLock();
+        }
+    }
 
-            DateTimeOffset? earliestTarget = null;
-            var now = _timeProvider.GetUtcNow();
+    private void ScheduleNextCompletion_NoLock()
+    {
+        if (_disposed) return;
 
-            foreach (var timer in _timers)
+        DateTimeOffset? earliestTarget = null;
+        var now = _timeProvider.GetUtcNow();
+
+        foreach (var timer in _timers)
+        {
+            if (timer.State == TimerState.Running && timer.TargetEndTimeUtc.HasValue)
             {
-                if (timer.State == TimerState.Running && timer.TargetEndTimeUtc.HasValue)
+                var target = timer.TargetEndTimeUtc.Value;
+                if (!earliestTarget.HasValue || target < earliestTarget.Value)
                 {
-                    var target = timer.TargetEndTimeUtc.Value;
-                    if (!earliestTarget.HasValue || target < earliestTarget.Value)
-                    {
-                        earliestTarget = target;
-                    }
+                    earliestTarget = target;
                 }
             }
+        }
 
-            if (earliestTarget == _scheduledTargetUtc &&
-                (!earliestTarget.HasValue || (_backgroundTimer != null && earliestTarget.Value > now)))
+        if (earliestTarget == _scheduledTargetUtc &&
+            (!earliestTarget.HasValue ||
+             (_backgroundTimer != null &&
+              earliestTarget.Value > now &&
+              (earliestTarget.Value - now) <= MaxTimerDueTime)))
+        {
+            return;
+        }
+
+        _scheduledTargetUtc = earliestTarget;
+        _backgroundTimer?.Dispose();
+        _backgroundTimer = null;
+
+        if (earliestTarget.HasValue)
+        {
+            var dueTime = earliestTarget.Value - now;
+            if (dueTime < TimeSpan.Zero)
             {
-                return;
+                dueTime = TimeSpan.Zero;
+            }
+            else if (dueTime > MaxTimerDueTime)
+            {
+                // Clamp dueTime to .NET/Win32 ITimer maximum supported timeout (~49.7 days)
+                dueTime = MaxTimerDueTime;
             }
 
-            _scheduledTargetUtc = earliestTarget;
-            _backgroundTimer?.Dispose();
-            _backgroundTimer = null;
-
-            if (earliestTarget.HasValue)
-            {
-                var dueTime = earliestTarget.Value - now;
-                if (dueTime < TimeSpan.Zero)
-                {
-                    dueTime = TimeSpan.Zero;
-                }
-
-                _backgroundTimer = _timeProvider.CreateTimer(
-                    _ => UpdateTick(),
-                    null,
-                    dueTime,
-                    Timeout.InfiniteTimeSpan);
-            }
+            _backgroundTimer = _timeProvider.CreateTimer(
+                _ => UpdateTick(),
+                null,
+                dueTime,
+                Timeout.InfiniteTimeSpan);
         }
     }
 

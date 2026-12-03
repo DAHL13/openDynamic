@@ -46,9 +46,15 @@ public sealed class FileStabilityPolicy
         Func<string, FileProbeResult>? fileProbe = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
-        StableDuration = stableDuration ?? DefaultStableDuration;
-        MaxWaitDuration = maxWaitDuration ?? DefaultMaxWaitDuration;
-        PollInterval = pollInterval ?? DefaultPollInterval;
+        StableDuration = stableDuration.HasValue && stableDuration.Value >= TimeSpan.Zero
+            ? stableDuration.Value
+            : DefaultStableDuration;
+        MaxWaitDuration = maxWaitDuration.HasValue && maxWaitDuration.Value >= TimeSpan.Zero
+            ? maxWaitDuration.Value
+            : DefaultMaxWaitDuration;
+        PollInterval = pollInterval.HasValue && pollInterval.Value > TimeSpan.Zero
+            ? pollInterval.Value
+            : DefaultPollInterval;
         _fileProbe = fileProbe ?? ProbeFileOnDisk;
     }
 
@@ -193,8 +199,8 @@ public sealed class FileStabilityTracker
         TimeSpan maxWaitDuration)
     {
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-        _stableDuration = stableDuration;
-        _maxWaitDuration = maxWaitDuration;
+        _stableDuration = stableDuration < TimeSpan.Zero ? TimeSpan.Zero : stableDuration;
+        _maxWaitDuration = maxWaitDuration < TimeSpan.Zero ? TimeSpan.Zero : maxWaitDuration;
         _startedAtUtc = _timeProvider.GetUtcNow();
     }
 

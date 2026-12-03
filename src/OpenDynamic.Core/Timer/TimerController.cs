@@ -7,6 +7,7 @@ namespace OpenDynamic.Core.Timer;
 /// </summary>
 public sealed class TimerController : ITimerController
 {
+    private readonly object _syncLock = new();
     private readonly TimeProvider _timeProvider;
     private readonly string _id;
     private string _label;
@@ -23,28 +24,35 @@ public sealed class TimerController : ITimerController
     public string Id => _id;
     public string Label
     {
-        get => _label;
-        set => _label = value ?? string.Empty;
+        get { lock (_syncLock) return _label; }
+        set { lock (_syncLock) _label = value ?? string.Empty; }
     }
 
-    public TimerMode Mode => _mode;
-    public TimerState State => _state;
-    public TimeSpan TotalDuration => _totalDuration;
+    public TimerMode Mode { get { lock (_syncLock) return _mode; } }
+    public TimerState State { get { lock (_syncLock) return _state; } }
+    public TimeSpan TotalDuration { get { lock (_syncLock) return _totalDuration; } }
     public TimeSpan RemainingTime
     {
         get
         {
-            if (_state == TimerState.Running && _targetEndTimeUtc.HasValue)
+            lock (_syncLock)
             {
-                var diff = _targetEndTimeUtc.Value - _timeProvider.GetUtcNow();
-                return diff > TimeSpan.Zero ? diff : TimeSpan.Zero;
+                return GetRemainingTime_NoLock();
             }
-            return _remainingTime;
         }
     }
-    public DateTimeOffset? TargetEndTimeUtc => _targetEndTimeUtc;
+    public DateTimeOffset? TargetEndTimeUtc { get { lock (_syncLock) return _targetEndTimeUtc; } }
 
-    public TimerSnapshot CurrentSnapshot => CreateSnapshot();
+    public TimerSnapshot CurrentSnapshot
+    {
+        get
+        {
+            lock (_syncLock)
+            {
+                return CreateSnapshot_NoLock();
+            }
+        }
+    }
 
     public event EventHandler<TimerSnapshot>? Tick;
     public event EventHandler<TimerSnapshot>? Completed;
@@ -73,25 +81,30 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void Start(TimeSpan? duration = null, TimerMode? mode = null)
     {
-        if (mode.HasValue)
+        TimerSnapshot snapshot;
+        lock (_syncLock)
         {
-            _mode = mode.Value;
+            if (mode.HasValue)
+            {
+                _mode = mode.Value;
+            }
+
+            if (duration.HasValue)
+            {
+                _totalDuration = duration.Value;
+            }
+            else if (_state == TimerState.Stopped || _state == TimerState.Completed)
+            {
+                _totalDuration = GetDurationForMode(_mode);
+            }
+
+            _remainingTime = _totalDuration;
+            _targetEndTimeUtc = SafeAddDateTimeOffset(_timeProvider.GetUtcNow(), _totalDuration);
+            _state = TimerState.Running;
+
+            snapshot = CreateSnapshot_NoLock();
         }
 
-        if (duration.HasValue)
-        {
-            _totalDuration = duration.Value;
-        }
-        else if (_state == TimerState.Stopped || _state == TimerState.Completed)
-        {
-            _totalDuration = GetDurationForMode(_mode);
-        }
-
-        _remainingTime = _totalDuration;
-        _targetEndTimeUtc = _timeProvider.GetUtcNow() + _totalDuration;
-        _state = TimerState.Running;
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
     }
 
@@ -100,23 +113,28 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void RestoreRunning(TimeSpan totalDuration, DateTimeOffset targetEndTimeUtc, TimerMode mode = TimerMode.Standard)
     {
-        _mode = mode;
-        var diff = targetEndTimeUtc - _timeProvider.GetUtcNow();
-        if (diff <= TimeSpan.Zero)
+        TimerSnapshot? snapshot = null;
+        lock (_syncLock)
         {
-            _totalDuration = totalDuration > TimeSpan.Zero ? totalDuration : GetDurationForMode(mode);
-            _remainingTime = TimeSpan.Zero;
-            _targetEndTimeUtc = null;
-            _state = TimerState.Completed;
-            return;
+            _mode = mode;
+            var diff = targetEndTimeUtc - _timeProvider.GetUtcNow();
+            if (diff <= TimeSpan.Zero)
+            {
+                _totalDuration = totalDuration > TimeSpan.Zero ? totalDuration : GetDurationForMode(mode);
+                _remainingTime = TimeSpan.Zero;
+                _targetEndTimeUtc = null;
+                _state = TimerState.Completed;
+                return;
+            }
+
+            _totalDuration = totalDuration >= diff ? totalDuration : diff;
+            _remainingTime = diff;
+            _targetEndTimeUtc = targetEndTimeUtc;
+            _state = TimerState.Running;
+
+            snapshot = CreateSnapshot_NoLock();
         }
 
-        _totalDuration = totalDuration >= diff ? totalDuration : diff;
-        _remainingTime = diff;
-        _targetEndTimeUtc = targetEndTimeUtc;
-        _state = TimerState.Running;
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
     }
 
@@ -125,14 +143,19 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void RestorePaused(TimeSpan totalDuration, TimeSpan remainingTime, TimerMode mode = TimerMode.Standard)
     {
-        _mode = mode;
-        var safeRemaining = remainingTime > TimeSpan.Zero ? remainingTime : GetDurationForMode(mode);
-        _totalDuration = totalDuration >= safeRemaining ? totalDuration : safeRemaining;
-        _remainingTime = safeRemaining;
-        _targetEndTimeUtc = null;
-        _state = TimerState.Paused;
+        TimerSnapshot snapshot;
+        lock (_syncLock)
+        {
+            _mode = mode;
+            var safeRemaining = remainingTime > TimeSpan.Zero ? remainingTime : GetDurationForMode(mode);
+            _totalDuration = totalDuration >= safeRemaining ? totalDuration : safeRemaining;
+            _remainingTime = safeRemaining;
+            _targetEndTimeUtc = null;
+            _state = TimerState.Paused;
 
-        var snapshot = CreateSnapshot();
+            snapshot = CreateSnapshot_NoLock();
+        }
+
         Tick?.Invoke(this, snapshot);
     }
 
@@ -141,19 +164,24 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void Pause()
     {
-        if (_state != TimerState.Running) return;
-
-        var now = _timeProvider.GetUtcNow();
-        if (_targetEndTimeUtc.HasValue)
+        TimerSnapshot snapshot;
+        lock (_syncLock)
         {
-            var diff = _targetEndTimeUtc.Value - now;
-            _remainingTime = diff > TimeSpan.Zero ? diff : TimeSpan.Zero;
+            if (_state != TimerState.Running) return;
+
+            var now = _timeProvider.GetUtcNow();
+            if (_targetEndTimeUtc.HasValue)
+            {
+                var diff = _targetEndTimeUtc.Value - now;
+                _remainingTime = diff > TimeSpan.Zero ? diff : TimeSpan.Zero;
+            }
+
+            _targetEndTimeUtc = null;
+            _state = TimerState.Paused;
+
+            snapshot = CreateSnapshot_NoLock();
         }
 
-        _targetEndTimeUtc = null;
-        _state = TimerState.Paused;
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
     }
 
@@ -162,17 +190,22 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void Resume()
     {
-        if (_state != TimerState.Paused) return;
-
-        if (_remainingTime <= TimeSpan.Zero)
+        TimerSnapshot snapshot;
+        lock (_syncLock)
         {
-            _remainingTime = _totalDuration;
+            if (_state != TimerState.Paused) return;
+
+            if (_remainingTime <= TimeSpan.Zero)
+            {
+                _remainingTime = _totalDuration;
+            }
+
+            _targetEndTimeUtc = SafeAddDateTimeOffset(_timeProvider.GetUtcNow(), _remainingTime);
+            _state = TimerState.Running;
+
+            snapshot = CreateSnapshot_NoLock();
         }
 
-        _targetEndTimeUtc = _timeProvider.GetUtcNow() + _remainingTime;
-        _state = TimerState.Running;
-
-        var snapshot = CreateSnapshot();
         Tick?.Invoke(this, snapshot);
     }
 
@@ -181,12 +214,17 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void Stop()
     {
-        _state = TimerState.Stopped;
-        _targetEndTimeUtc = null;
-        _totalDuration = GetDurationForMode(_mode);
-        _remainingTime = _totalDuration;
+        TimerSnapshot snapshot;
+        lock (_syncLock)
+        {
+            _state = TimerState.Stopped;
+            _targetEndTimeUtc = null;
+            _totalDuration = GetDurationForMode(_mode);
+            _remainingTime = _totalDuration;
 
-        var snapshot = CreateSnapshot();
+            snapshot = CreateSnapshot_NoLock();
+        }
+
         Tick?.Invoke(this, snapshot);
     }
 
@@ -203,13 +241,18 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void SetMode(TimerMode mode, TimeSpan? duration = null)
     {
-        _mode = mode;
-        _totalDuration = duration ?? GetDurationForMode(mode);
-        _remainingTime = _totalDuration;
-        _targetEndTimeUtc = null;
-        _state = TimerState.Stopped;
+        TimerSnapshot snapshot;
+        lock (_syncLock)
+        {
+            _mode = mode;
+            _totalDuration = duration ?? GetDurationForMode(mode);
+            _remainingTime = _totalDuration;
+            _targetEndTimeUtc = null;
+            _state = TimerState.Stopped;
 
-        var snapshot = CreateSnapshot();
+            snapshot = CreateSnapshot_NoLock();
+        }
+
         Tick?.Invoke(this, snapshot);
     }
 
@@ -218,58 +261,72 @@ public sealed class TimerController : ITimerController
     /// </summary>
     public void AddTime(TimeSpan additionalTime)
     {
-        if (_state == TimerState.Running && _targetEndTimeUtc.HasValue)
-        {
-            _targetEndTimeUtc = _targetEndTimeUtc.Value + additionalTime;
-            if (additionalTime > TimeSpan.Zero)
-            {
-                _totalDuration += additionalTime;
-            }
+        TimerSnapshot snapshot;
+        bool fireCompleted = false;
 
-            var liveRem = RemainingTime;
-            if (_totalDuration < liveRem)
-            {
-                _totalDuration = liveRem;
-            }
-            if (_totalDuration < TimeSpan.FromSeconds(1))
-            {
-                _totalDuration = TimeSpan.FromSeconds(1);
-            }
-            UpdateTick();
-        }
-        else if (_state == TimerState.Paused)
+        lock (_syncLock)
         {
-            _remainingTime += additionalTime;
-            if (additionalTime > TimeSpan.Zero)
+            if (_state == TimerState.Running && _targetEndTimeUtc.HasValue)
             {
-                _totalDuration += additionalTime;
+                _targetEndTimeUtc = SafeAddDateTimeOffset(_targetEndTimeUtc.Value, additionalTime);
+                if (additionalTime > TimeSpan.Zero)
+                {
+                    _totalDuration = SafeAddTimeSpan(_totalDuration, additionalTime);
+                }
+
+                var liveRem = GetRemainingTime_NoLock();
+                if (_totalDuration < liveRem)
+                {
+                    _totalDuration = liveRem;
+                }
+                if (_totalDuration < TimeSpan.FromSeconds(1))
+                {
+                    _totalDuration = TimeSpan.FromSeconds(1);
+                }
+
+                (snapshot, fireCompleted) = UpdateTick_NoLock();
             }
-            if (_remainingTime < TimeSpan.Zero)
+            else if (_state == TimerState.Paused)
             {
-                _remainingTime = TimeSpan.Zero;
+                _remainingTime = SafeAddTimeSpan(_remainingTime, additionalTime);
+                if (additionalTime > TimeSpan.Zero)
+                {
+                    _totalDuration = SafeAddTimeSpan(_totalDuration, additionalTime);
+                }
+                if (_remainingTime < TimeSpan.Zero)
+                {
+                    _remainingTime = TimeSpan.Zero;
+                }
+                if (_remainingTime > _totalDuration)
+                {
+                    _totalDuration = _remainingTime;
+                }
+                if (_totalDuration < TimeSpan.FromSeconds(1))
+                {
+                    _totalDuration = TimeSpan.FromSeconds(1);
+                }
+
+                snapshot = CreateSnapshot_NoLock();
             }
-            if (_remainingTime > _totalDuration)
+            else
             {
+                _remainingTime = SafeAddTimeSpan(_remainingTime, additionalTime);
+                if (_remainingTime < TimeSpan.Zero)
+                {
+                    _remainingTime = TimeSpan.Zero;
+                }
                 _totalDuration = _remainingTime;
-            }
-            if (_totalDuration < TimeSpan.FromSeconds(1))
-            {
-                _totalDuration = TimeSpan.FromSeconds(1);
-            }
 
-            var snapshot = CreateSnapshot();
-            Tick?.Invoke(this, snapshot);
+                snapshot = CreateSnapshot_NoLock();
+            }
+        }
+
+        if (fireCompleted)
+        {
+            Completed?.Invoke(this, snapshot);
         }
         else
         {
-            _remainingTime += additionalTime;
-            if (_remainingTime < TimeSpan.Zero)
-            {
-                _remainingTime = TimeSpan.Zero;
-            }
-            _totalDuration = _remainingTime;
-
-            var snapshot = CreateSnapshot();
             Tick?.Invoke(this, snapshot);
         }
     }
@@ -279,6 +336,28 @@ public sealed class TimerController : ITimerController
     /// Fires Completed event once when target timestamp is surpassed.
     /// </summary>
     public TimerSnapshot UpdateTick()
+    {
+        TimerSnapshot snapshot;
+        bool fireCompleted;
+
+        lock (_syncLock)
+        {
+            (snapshot, fireCompleted) = UpdateTick_NoLock();
+        }
+
+        if (fireCompleted)
+        {
+            Completed?.Invoke(this, snapshot);
+        }
+        else
+        {
+            Tick?.Invoke(this, snapshot);
+        }
+
+        return snapshot;
+    }
+
+    private (TimerSnapshot Snapshot, bool CompletedNow) UpdateTick_NoLock()
     {
         if (_state == TimerState.Running && _targetEndTimeUtc.HasValue)
         {
@@ -291,17 +370,23 @@ public sealed class TimerController : ITimerController
                 _state = TimerState.Completed;
                 _targetEndTimeUtc = null;
 
-                var completedSnapshot = CreateSnapshot();
-                Completed?.Invoke(this, completedSnapshot);
-                return completedSnapshot;
+                return (CreateSnapshot_NoLock(), true);
             }
 
             _remainingTime = diff;
         }
 
-        var tickSnapshot = CreateSnapshot();
-        Tick?.Invoke(this, tickSnapshot);
-        return tickSnapshot;
+        return (CreateSnapshot_NoLock(), false);
+    }
+
+    private TimeSpan GetRemainingTime_NoLock()
+    {
+        if (_state == TimerState.Running && _targetEndTimeUtc.HasValue)
+        {
+            var diff = _targetEndTimeUtc.Value - _timeProvider.GetUtcNow();
+            return diff > TimeSpan.Zero ? diff : TimeSpan.Zero;
+        }
+        return _remainingTime;
     }
 
     private TimeSpan GetDurationForMode(TimerMode mode) => mode switch
@@ -311,9 +396,9 @@ public sealed class TimerController : ITimerController
         _ => _standardDuration
     };
 
-    private TimerSnapshot CreateSnapshot()
+    private TimerSnapshot CreateSnapshot_NoLock()
     {
-        var effectiveRemaining = RemainingTime;
+        var effectiveRemaining = GetRemainingTime_NoLock();
         double progressRatio = 0.0;
         double remainingRatio = 1.0;
 
@@ -340,6 +425,32 @@ public sealed class TimerController : ITimerController
             _id);
     }
 
+    private static DateTimeOffset SafeAddDateTimeOffset(DateTimeOffset origin, TimeSpan delta)
+    {
+        if (delta > TimeSpan.Zero && origin > DateTimeOffset.MaxValue - delta)
+        {
+            return DateTimeOffset.MaxValue;
+        }
+        if (delta < TimeSpan.Zero && origin < DateTimeOffset.MinValue - delta)
+        {
+            return DateTimeOffset.MinValue;
+        }
+        return origin + delta;
+    }
+
+    private static TimeSpan SafeAddTimeSpan(TimeSpan origin, TimeSpan delta)
+    {
+        if (delta > TimeSpan.Zero && origin > TimeSpan.MaxValue - delta)
+        {
+            return TimeSpan.MaxValue;
+        }
+        if (delta < TimeSpan.Zero && origin < TimeSpan.MinValue - delta)
+        {
+            return TimeSpan.MinValue;
+        }
+        return origin + delta;
+    }
+
     /// <summary>
     /// Formats a duration into standard countdown display (<c>mm:ss</c> or <c>hh:mm:ss</c>).
     /// Uses ceiling rounding on sub-seconds to ensure countdown transitions naturally.
@@ -351,12 +462,13 @@ public sealed class TimerController : ITimerController
             time = TimeSpan.Zero;
         }
 
-        int totalSeconds = (int)Math.Ceiling(time.TotalSeconds);
+        double ceilSeconds = Math.Ceiling(time.TotalSeconds);
+        long totalSeconds = ceilSeconds >= long.MaxValue ? long.MaxValue : (long)ceilSeconds;
         if (totalSeconds < 0) totalSeconds = 0;
 
-        int hours = totalSeconds / 3600;
-        int minutes = (totalSeconds % 3600) / 60;
-        int seconds = totalSeconds % 60;
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
 
         return hours > 0
             ? $"{hours:D2}:{minutes:D2}:{seconds:D2}"

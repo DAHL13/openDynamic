@@ -175,4 +175,69 @@ public sealed class ScreenshotFileFilterTests
             }
         }
     }
+
+    [Fact]
+    public void ValidateSafeImageFileOnDisk_RejectsNestedDirectoryJunctionEscapingWatchedFolder()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), "openDynamic_JunctionTest_" + Guid.NewGuid().ToString("N"));
+        string watchedDir = Path.Combine(tempRoot, "Watched");
+        string outsideDir = Path.Combine(tempRoot, "Outside");
+        string nestedOutsideDir = Path.Combine(outsideDir, "NestedReal");
+        string junctionPath = Path.Combine(watchedDir, "LinkedSub");
+
+        Directory.CreateDirectory(watchedDir);
+        Directory.CreateDirectory(nestedOutsideDir);
+
+        try
+        {
+            string targetFile = Path.Combine(nestedOutsideDir, "secret.png");
+            File.WriteAllBytes(targetFile, [1, 2, 3, 4]);
+
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+            psi.ArgumentList.Add("/c");
+            psi.ArgumentList.Add("mklink");
+            psi.ArgumentList.Add("/J");
+            psi.ArgumentList.Add(junctionPath);
+            psi.ArgumentList.Add(outsideDir);
+
+            using var proc = System.Diagnostics.Process.Start(psi);
+            Assert.NotNull(proc);
+            proc!.WaitForExit(5000);
+            Assert.Equal(0, proc.ExitCode);
+
+            string sneakyNestedPath = Path.Combine(junctionPath, "NestedReal", "secret.png");
+            Assert.True(File.Exists(sneakyNestedPath));
+            Assert.False(ScreenshotFileFilter.ValidateSafeImageFileOnDisk(sneakyNestedPath, [watchedDir]));
+
+            // Regular nested subdirectory inside watched folder must still be accepted
+            string regularNestedDir = Path.Combine(watchedDir, "2026", "11");
+            Directory.CreateDirectory(regularNestedDir);
+            string regularNestedFile = Path.Combine(regularNestedDir, "valid.png");
+            File.WriteAllBytes(regularNestedFile, [1, 2, 3, 4]);
+            Assert.True(ScreenshotFileFilter.ValidateSafeImageFileOnDisk(regularNestedFile, [watchedDir]));
+        }
+        finally
+        {
+            if (Directory.Exists(junctionPath))
+            {
+                Directory.Delete(junctionPath, recursive: false);
+            }
+
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }

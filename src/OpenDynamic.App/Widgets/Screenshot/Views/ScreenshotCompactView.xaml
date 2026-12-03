@@ -63,12 +63,12 @@
         <!-- Middle: Title & Metadata Subtitle -->
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
             <TextBlock Text="{Binding TransientTitle}"
-                       Foreground="#FFFFFFFF"
+                       Foreground="{DynamicResource AppTextPrimaryBrush}"
                        FontSize="12"
                        FontWeight="SemiBold"
                        TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding TransientSubtitle}"
-                       Foreground="#AAFFFFFF"
+                       Foreground="{DynamicResource AppTextSecondaryBrush}"
                        FontSize="10"
                        FontWeight="Normal"
                        TextTrimming="CharacterEllipsis">

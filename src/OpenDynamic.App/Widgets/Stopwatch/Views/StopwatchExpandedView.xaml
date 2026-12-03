@@ -63,6 +63,7 @@
                 <Button Content="Vuelta"
                         Command="{Binding LapCommand}"
                         IsEnabled="{Binding IsRunning}"
+                        Focusable="False"
                         Padding="12,5"
                         FontSize="11"
                         FontWeight="SemiBold"
@@ -75,6 +76,7 @@
 
                 <!-- Play / Pause / Resume Button -->
                 <Button Command="{Binding TogglePlayPauseCommand}"
+                        Focusable="False"
                         Padding="14,5"
                         FontSize="11"
                         FontWeight="Bold"
@@ -99,10 +101,11 @@
                 <!-- Reset Button -->
                 <Button Content="Reiniciar"
                         Command="{Binding ResetCommand}"
+                        Focusable="False"
                         Padding="12,5"
                         FontSize="11"
                         FontWeight="SemiBold"
-                        Foreground="{DynamicResource AppTextPrimaryBrush}"
+                        Foreground="{DynamicResource AppControlTextBrush}"
                         Background="{DynamicResource AppControlBackgroundBrush}"
                         BorderThickness="0"
                         Cursor="Hand"
@@ -112,7 +115,7 @@
 
         <!-- Laps History -->
         <Border Grid.Row="3"
-                Background="#141416"
+                Background="{DynamicResource AppSubtleListBrush}"
                 CornerRadius="6"
                 Padding="6,4"
                 Margin="0,0,0,0">

@@ -211,4 +211,15 @@ public sealed class TimerCollectionTests
         secondTimer.SetMode(TimerMode.PomodoroBreak);
         Assert.Equal(TimeSpan.FromMinutes(15), secondTimer.TotalDuration);
     }
+
+    [Fact]
+    public void Schedule_WithDurationExceeding49Days_ClampsSystemTimerWithoutThrowing()
+    {
+        using var collection = new TimerCollection(TimeProvider.System);
+        var exception = Record.Exception(() =>
+            collection.PrimaryTimer.Start(TimeSpan.FromDays(60)));
+
+        Assert.Null(exception);
+        Assert.Equal(TimerState.Running, collection.PrimaryTimer.State);
+    }
 }

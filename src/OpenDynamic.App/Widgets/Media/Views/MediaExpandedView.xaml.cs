@@ -12,10 +12,12 @@ public partial class MediaExpandedView : UserControl
 {
     private readonly MediaWidget _widget;
     private bool _isDraggingHeader;
+    private bool _isDraggingProgress;
     private Point _dragStartPoint;
     private ScaleTransform[]? _spectrumTransforms;
     private bool _isRenderingSubscribed;
     private long _lastRenderTime;
+    private long _lastSeekTimestampMs;
 
     public MediaExpandedView(MediaWidget widget)
     {
@@ -296,26 +298,53 @@ public partial class MediaExpandedView : UserControl
     private void OnProgressTrackClicked(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        SeekFromMouse(e.GetPosition(ProgressBarContainer));
+        _isDraggingProgress = true;
+        ProgressBarContainer.CaptureMouse();
+        SeekFromMouse(e.GetPosition(ProgressBarContainer), forceSeek: true);
     }
 
     private void OnProgressTrackMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton == MouseButtonState.Pressed)
+        if (_isDraggingProgress && e.LeftButton == MouseButtonState.Pressed)
         {
             e.Handled = true;
-            SeekFromMouse(e.GetPosition(ProgressBarContainer));
+            SeekFromMouse(e.GetPosition(ProgressBarContainer), forceSeek: false);
         }
     }
 
-    private void SeekFromMouse(Point pt)
+    private void OnProgressTrackMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_isDraggingProgress)
+        {
+            _isDraggingProgress = false;
+            if (ProgressBarContainer.IsMouseCaptured)
+            {
+                ProgressBarContainer.ReleaseMouseCapture();
+            }
+            SeekFromMouse(e.GetPosition(ProgressBarContainer), forceSeek: true);
+        }
+    }
+
+    private void OnProgressTrackLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        _isDraggingProgress = false;
+    }
+
+    private void SeekFromMouse(Point pt, bool forceSeek)
     {
         var totalWidth = ProgressBarContainer.ActualWidth;
         if (totalWidth <= 0) return;
 
         var ratio = Math.Clamp(pt.X / totalWidth, 0.0, 1.0);
         ActiveProgressFill.Width = totalWidth * ratio;
-        _ = _widget.SeekToRatioAsync(ratio);
+
+        long nowMs = Environment.TickCount64;
+        if (forceSeek || nowMs - _lastSeekTimestampMs >= 80)
+        {
+            _lastSeekTimestampMs = nowMs;
+            _ = _widget.SeekToRatioAsync(ratio);
+        }
     }
 
     #endregion

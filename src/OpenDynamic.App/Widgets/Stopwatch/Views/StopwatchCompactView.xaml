@@ -24,12 +24,21 @@
                   AutomationProperties.Name="Icono de cronómetro" />
 
             <!-- Lap Badge if recorded -->
-            <Border Background="#2C2C2E"
+            <Border Background="{DynamicResource AppControlBackgroundBrush}"
                     CornerRadius="4"
                     Padding="4,1"
                     Margin="0,0,6,0"
-                    VerticalAlignment="Center"
-                    Visibility="{Binding HasLaps, Converter={x:Null}}">
+                    VerticalAlignment="Center">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasLaps}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <TextBlock Text="{Binding LapCount, StringFormat='{}V{0}'}"
                            FontSize="9.5"
                            FontWeight="SemiBold"

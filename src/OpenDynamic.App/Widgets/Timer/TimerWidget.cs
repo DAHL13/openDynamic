@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using OpenDynamic.App.Services;
@@ -19,8 +20,13 @@ namespace OpenDynamic.App.Widgets.Timer;
 /// <summary>
 /// Display item wrapper representing an individual timer in the expanded view list.
 /// </summary>
-public sealed class TimerDisplayItem
+public sealed class TimerDisplayItem : ObservableObject
 {
+    private static readonly SolidColorBrush RunningBrush = CreateFrozenBrush(0xFF, 0x9F, 0x0A);
+    private static readonly SolidColorBrush CompletedBrush = CreateFrozenBrush(0xFF, 0x45, 0x3A);
+    private static readonly SolidColorBrush PausedBrush = CreateFrozenBrush(0x8E, 0x8E, 0x93);
+    private static readonly SolidColorBrush ReadyBrush = CreateFrozenBrush(0x63, 0x63, 0x66);
+
     private readonly TimerController _controller;
     private readonly Action _onChanged;
     private readonly Action<string> _onDelete;
@@ -42,10 +48,10 @@ public sealed class TimerDisplayItem
 
     public SolidColorBrush StatusBrush => _controller.State switch
     {
-        TimerState.Running => new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)),
-        TimerState.Completed => new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A)),
-        TimerState.Paused => new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93)),
-        _ => new SolidColorBrush(Color.FromRgb(0x63, 0x63, 0x66))
+        TimerState.Running => RunningBrush,
+        TimerState.Completed => CompletedBrush,
+        TimerState.Paused => PausedBrush,
+        _ => ReadyBrush
     };
 
     public string PlayPauseIconData => _controller.State == TimerState.Running
@@ -80,6 +86,25 @@ public sealed class TimerDisplayItem
 
         DeleteCommand = new RelayCommand(() => _onDelete(_controller.Id));
     }
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(FormattedTime));
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(IsPaused));
+        OnPropertyChanged(nameof(IsCompleted));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(StatusBrush));
+        OnPropertyChanged(nameof(PlayPauseIconData));
+    }
+
+    internal static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 }
 
 /// <summary>
@@ -90,12 +115,17 @@ public sealed class TimerDisplayItem
 /// </summary>
 public sealed class TimerWidget : IslandWidgetBase
 {
+    private static readonly SolidColorBrush StatusAlertBrush = TimerDisplayItem.CreateFrozenBrush(0xFF, 0x45, 0x3A);
+    private static readonly SolidColorBrush StatusBreakBrush = TimerDisplayItem.CreateFrozenBrush(0x34, 0xC7, 0x59);
+    private static readonly SolidColorBrush StatusActiveBrush = TimerDisplayItem.CreateFrozenBrush(0xFF, 0x9F, 0x0A);
     private readonly ITimerCollection _timerCollection;
     private readonly AppSettings _settings;
     private readonly TimingUiCoordinator _timingCoordinator;
     private readonly ITimerPersistenceService? _persistenceService;
+    private readonly Dispatcher _dispatcher;
 
     private readonly DispatcherTimer _alertTimer;
+    private volatile bool _isDisposed;
     private bool _isCompletedAlert;
     private string _currentAlertTitle = "¡Tiempo cumplido!";
     private string _currentAlertSubtitle = "Temporizador";
@@ -127,6 +157,12 @@ public sealed class TimerWidget : IslandWidgetBase
 
     public bool HasModeBadge => PrimaryController.Mode is TimerMode.PomodoroWork or TimerMode.PomodoroBreak;
 
+    public bool IsStandardMode => PrimaryController.Mode == TimerMode.Standard;
+
+    public bool IsPomodoroWorkMode => PrimaryController.Mode == TimerMode.PomodoroWork;
+
+    public bool IsPomodoroBreakMode => PrimaryController.Mode == TimerMode.PomodoroBreak;
+
     public Visibility AlertBadgeVisibility => _isCompletedAlert ? Visibility.Visible : Visibility.Collapsed;
 
     public string AlertTitle => _currentAlertTitle;
@@ -147,9 +183,9 @@ public sealed class TimerWidget : IslandWidgetBase
     {
         get
         {
-            if (_isCompletedAlert) return new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A)); // Red
-            if (PrimaryController.Mode == TimerMode.PomodoroBreak) return new SolidColorBrush(Color.FromRgb(0x34, 0xC7, 0x59)); // Green
-            return new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)); // Orange
+            if (_isCompletedAlert) return StatusAlertBrush; // Red
+            if (PrimaryController.Mode == TimerMode.PomodoroBreak) return StatusBreakBrush; // Green
+            return StatusActiveBrush; // Orange
         }
     }
 
@@ -188,6 +224,7 @@ public sealed class TimerWidget : IslandWidgetBase
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _timingCoordinator = timingCoordinator ?? throw new ArgumentNullException(nameof(timingCoordinator));
         _persistenceService = persistenceService;
+        _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
 
         TogglePlayPauseCommand = new RelayCommand(TogglePlayPause);
         ResetCommand = new RelayCommand(Reset);
@@ -206,14 +243,14 @@ public sealed class TimerWidget : IslandWidgetBase
         _timerCollection.AlertTriggered += OnCollectionAlertTriggered;
         _timerCollection.TimersChanged += OnCollectionTimersChanged;
 
-        _alertTimer = new DispatcherTimer();
+        _alertTimer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher);
         _alertTimer.Tick += OnAlertTimerTick;
 
-        _timingCoordinator.RegisterTimerWidget(() => IsActive, RefreshFromTick);
+        _timingCoordinator.RegisterTimerWidget(() => IsActive && IsVisibleOnIsland, RefreshFromTick);
 
         WeakReferenceMessenger.Default.Register<MotionProfileChangedMessage>(this, (_, msg) =>
         {
-            IsDecorativeAllowed = msg.Profile.AllowDecorative;
+            DispatchToUi(() => IsDecorativeAllowed = msg.Profile.AllowDecorative);
         });
 
         // Restore persisted timers if any were saved
@@ -410,14 +447,54 @@ public sealed class TimerWidget : IslandWidgetBase
         UpdatePresentation();
     }
 
+    public override void SetDisplayState(WidgetDisplayMode mode, bool isVisible)
+    {
+        bool wasVisible = IsVisibleOnIsland;
+        base.SetDisplayState(mode, isVisible);
+
+        if (_isDisposed) return;
+
+        if (isVisible && !wasVisible && _timerCollection.AnyRunning)
+        {
+            _timerCollection.UpdateTick();
+            UpdatePresentation();
+        }
+
+        _timingCoordinator.EvaluateTimerState();
+    }
+
+    private void DispatchToUi(Action action)
+    {
+        if (_isDisposed) return;
+
+        if (_dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (!_isDisposed)
+            {
+                action();
+            }
+        });
+    }
+
     private void OnCollectionTick(object? sender, TimerSnapshot snapshot)
     {
-        UpdatePresentation();
+        DispatchToUi(UpdatePresentation);
     }
 
     private void OnCollectionAlertTriggered(object? sender, TimerAlert alert)
     {
-        if (!_settings.EnableTimerWidget)
+        DispatchToUi(() => HandleCollectionAlertTriggered(alert));
+    }
+
+    private void HandleCollectionAlertTriggered(TimerAlert alert)
+    {
+        if (_isDisposed || !_settings.EnableTimerWidget)
         {
             return;
         }
@@ -495,10 +572,14 @@ public sealed class TimerWidget : IslandWidgetBase
 
     private void OnCollectionTimersChanged(object? sender, EventArgs e)
     {
-        RebuildDisplayTimers();
-        _timingCoordinator.EvaluateTimerState();
-        _persistenceService?.Save(_timerCollection.Timers);
-        UpdatePresentation();
+        DispatchToUi(() =>
+        {
+            if (_isDisposed) return;
+            RebuildDisplayTimers();
+            _timingCoordinator.EvaluateTimerState();
+            _persistenceService?.Save(_timerCollection.Timers);
+            UpdatePresentation();
+        });
     }
 
     private void RebuildDisplayTimers()
@@ -575,6 +656,9 @@ public sealed class TimerWidget : IslandWidgetBase
                 Priority = _settings.DefaultTimerPriority;
                 _timingCoordinator.EvaluateTimerState();
             }
+
+            // Re-persist active/paused timers after restoration (removes already-expired records cleanly)
+            _persistenceService.Save(_timerCollection.Timers);
         }
         catch (Exception ex)
         {
@@ -591,6 +675,9 @@ public sealed class TimerWidget : IslandWidgetBase
         OnPropertyChanged(nameof(ModeDescription));
         OnPropertyChanged(nameof(ModeBadgeText));
         OnPropertyChanged(nameof(HasModeBadge));
+        OnPropertyChanged(nameof(IsStandardMode));
+        OnPropertyChanged(nameof(IsPomodoroWorkMode));
+        OnPropertyChanged(nameof(IsPomodoroBreakMode));
         OnPropertyChanged(nameof(AlertBadgeVisibility));
         OnPropertyChanged(nameof(AlertTitle));
         OnPropertyChanged(nameof(AlertSubtitle));
@@ -601,7 +688,7 @@ public sealed class TimerWidget : IslandWidgetBase
         // Refresh individual items
         foreach (var item in DisplayTimers)
         {
-            // Triggers property changed for display items
+            item.Refresh();
         }
 
         if (IsActive && !_isCompletedAlert)
@@ -635,12 +722,15 @@ public sealed class TimerWidget : IslandWidgetBase
     {
         if (disposing)
         {
+            _isDisposed = true;
             _alertTimer.Stop();
             _alertTimer.Tick -= OnAlertTimerTick;
 
             _timerCollection.Tick -= OnCollectionTick;
             _timerCollection.AlertTriggered -= OnCollectionAlertTriggered;
             _timerCollection.TimersChanged -= OnCollectionTimersChanged;
+            _timingCoordinator.UnregisterTimerWidget();
+            WeakReferenceMessenger.Default.UnregisterAll(this);
         }
 
         base.Dispose(disposing);

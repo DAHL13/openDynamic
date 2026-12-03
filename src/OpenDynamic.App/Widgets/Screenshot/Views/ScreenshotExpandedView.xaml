@@ -68,7 +68,7 @@
                           Stretch="Uniform" />
                 </Viewbox>
                 <TextBlock Text="Captura"
-                           Foreground="#FFFFFFFF"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
@@ -160,8 +160,8 @@
                         Grid.Column="0"
                         Margin="0,0,12,0"
                         CornerRadius="8"
-                        Background="#14FFFFFF"
-                        BorderBrush="#2AFFFFFF"
+                        Background="{DynamicResource AppSubtleSurfaceBrush}"
+                        BorderBrush="{DynamicResource AppBorderBrush}"
                         BorderThickness="1"
                         ClipToBounds="True"
                         Cursor="SizeAll"
@@ -201,21 +201,22 @@
                             </StackPanel.Style>
                             <Viewbox Width="24" Height="24" HorizontalAlignment="Center" Margin="0,0,0,4">
                                 <Path Data="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
-                                      Fill="#66FFFFFF"
+                                      Fill="{DynamicResource AppTextMutedBrush}"
                                       Stretch="Uniform" />
                             </Viewbox>
                             <TextBlock Text="Vista previa"
-                                       Foreground="#77FFFFFF"
+                                       Foreground="{DynamicResource AppTextMutedBrush}"
                                        FontSize="9.5"
                                        HorizontalAlignment="Center" />
                         </StackPanel>
 
                         <!-- Drag Copy Affordance Overlay -->
                         <Border VerticalAlignment="Bottom"
-                                Background="#B3090D16"
+                                Background="{DynamicResource AppCapsuleBackgroundBrush}"
+                                Opacity="0.88"
                                 Padding="4,2">
                             <TextBlock Text="Arrastrar para copiar"
-                                       Foreground="#CCFFFFFF"
+                                       Foreground="{DynamicResource AppTextSecondaryBrush}"
                                        FontSize="9"
                                        HorizontalAlignment="Center" />
                         </Border>
@@ -232,12 +233,12 @@
                     <!-- Metadata Header -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,6">
                         <TextBlock Text="{Binding CurrentFileName}"
-                                   Foreground="#FFFFFFFF"
+                                   Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    FontSize="11.5"
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding CurrentMetadata}"
-                                   Foreground="#99FFFFFF"
+                                   Foreground="{DynamicResource AppTextSecondaryBrush}"
                                    FontSize="10"
                                    Margin="0,1,0,0"
                                    TextTrimming="CharacterEllipsis" />
@@ -427,8 +428,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type screenshots:ScreenshotEntry}">
                                 <Border Margin="0,0,4,4"
-                                        Background="#15FFFFFF"
-                                        BorderBrush="#1FFFFFFF"
+                                        Background="{DynamicResource AppSubtleSurfaceBrush}"
+                                        BorderBrush="{DynamicResource AppBorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Padding="8,4,8,4"
@@ -444,12 +445,12 @@
                                         <!-- File Name & Metadata -->
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding FileName}"
-                                                       Foreground="#E6FFFFFF"
+                                                       Foreground="{DynamicResource AppTextPrimaryBrush}"
                                                        FontSize="10.5"
                                                        FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding MetadataSummary}"
-                                                       Foreground="#88FFFFFF"
+                                                       Foreground="{DynamicResource AppTextMutedBrush}"
                                                        FontSize="9.5"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
@@ -483,8 +484,8 @@
                                                 Click="OnRemoveHistoryItemClick"
                                                 Focusable="False"
                                                 Cursor="Hand"
-                                                Background="#1FFFFFFF"
-                                                Foreground="#BBFFFFFF"
+                                                Background="{DynamicResource AppControlBackgroundBrush}"
+                                                Foreground="{DynamicResource AppControlTextBrush}"
                                                 BorderThickness="0"
                                                 FontSize="9.5"
                                                 Padding="6,2,6,2"

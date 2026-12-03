@@ -206,4 +206,26 @@ public class SpringTests
         Assert.False(double.IsNaN(spring.Value));
         Assert.False(double.IsInfinity(spring.Value));
     }
+
+    [Fact]
+    public void Spring_NonFiniteOrHugeDt_DoesNotPoisonStateOrHang()
+    {
+        var spring = new Spring(10.0)
+        {
+            Target = 100.0,
+            Mass = double.NaN,
+            Stiffness = 320.0,
+            Damping = 26.0
+        };
+
+        spring.Step(double.NaN);
+        spring.Step(double.PositiveInfinity);
+        Assert.Equal(10.0, spring.Value);
+        Assert.Equal(0.0, spring.Velocity);
+
+        spring.Step(1_000_000.0);
+        Assert.True(double.IsFinite(spring.Value));
+        Assert.True(double.IsFinite(spring.Velocity));
+        Assert.Equal(100.0, spring.Value);
+    }
 }

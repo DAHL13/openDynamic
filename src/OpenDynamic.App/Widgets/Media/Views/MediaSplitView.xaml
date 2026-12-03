@@ -17,7 +17,7 @@
             <Grid>
                 <!-- Fallback Wave / Note Icon -->
                 <Path Data="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"
-                      Fill="#B3FFFFFF"
+                      Fill="{DynamicResource AppTextSecondaryBrush}"
                       Stretch="Uniform"
                       Width="13"
                       Height="13"
@@ -36,7 +36,7 @@
                 Height="8"
                 CornerRadius="4"
                 Background="{Binding AccentBrush, FallbackValue=#FFFFFFFF}"
-                BorderBrush="#FF000000"
+                BorderBrush="{DynamicResource AppCapsuleBackgroundBrush}"
                 BorderThickness="1.5"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"

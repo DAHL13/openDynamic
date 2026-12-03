@@ -22,8 +22,6 @@ public sealed class PrivacyWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private PrivacyResourceType _lastResource = PrivacyResourceType.Microphone;
     private PrivacyAccessEventKind _lastEventKind = PrivacyAccessEventKind.Started;
@@ -187,26 +185,27 @@ public sealed class PrivacyWidget : IslandWidgetBase
             Log.Information("PrivacyWidget transient alert triggered: Resource={Resource}, EventKind={EventKind}, Duration={Duration}s, Priority={Priority}",
                 alert.Resource, alert.EventKind, duration.TotalSeconds, priority);
 
-            Activate(transientDuration: duration, priorityOverride: priority);
-            ResetTransientTimer(duration);
+            ActivateTransientOrKeepExpanded(duration, priority, () =>
+            {
+                Log.Debug("PrivacyWidget transient lifespan expired. Deactivating.");
+                Deactivate();
+            });
         });
     }
 
-    private void ResetTransientTimer(TimeSpan duration)
+    public override void OnExpand()
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-            Log.Debug("PrivacyWidget transient lifespan expired. Deactivating.");
-            Deactivate();
-        };
-        _transientTimer.Start();
+            Log.Debug("PrivacyWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     public override UserControl? CreateCompactView() => new PrivacyCompactView { DataContext = this };
@@ -219,8 +218,7 @@ public sealed class PrivacyWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _monitor.AccessAlertTriggered -= OnAccessAlertTriggered;
             _monitor.StateChanged -= OnMonitorStateChanged;
         }

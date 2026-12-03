@@ -37,6 +37,7 @@ public sealed class MediaWidget : IslandWidgetBase
     private DispatcherTimer? _pauseGraceTimer;
     private DispatcherTimer? _progressExtrapolationTimer;
     private IMediaSession? _hookedSession;
+    private long _accentColorRequestId;
 
     // Observable properties for UI Binding
     private string _trackTitle = "Sin reproducción";
@@ -492,12 +493,14 @@ public sealed class MediaWidget : IslandWidgetBase
 
     private async Task UpdateAccentColorAsync(BitmapImage? thumbnail, string trackKey)
     {
+        long requestId = Interlocked.Increment(ref _accentColorRequestId);
         try
         {
             if (!_settings.EnableDynamicMediaColor || thumbnail == null)
             {
                 await _dispatcher.InvokeAsync(() =>
                 {
+                    if (requestId != Volatile.Read(ref _accentColorRequestId)) return;
                     AccentColor = Color.FromRgb(RgbColor.DefaultAccent.R, RgbColor.DefaultAccent.G, RgbColor.DefaultAccent.B);
                     AccentBrush = MediaColorService.DefaultAccentBrush;
                     WeakReferenceMessenger.Default.Send(new MediaAccentColorChangedMessage(null));
@@ -506,8 +509,11 @@ public sealed class MediaWidget : IslandWidgetBase
             }
 
             var rgb = await _colorService.GetAccentColorAsync(thumbnail, trackKey);
+            if (requestId != Volatile.Read(ref _accentColorRequestId)) return;
+
             await _dispatcher.InvokeAsync(() =>
             {
+                if (requestId != Volatile.Read(ref _accentColorRequestId)) return;
                 var color = Color.FromRgb(rgb.R, rgb.G, rgb.B);
                 AccentColor = color;
                 AccentBrush = MediaColorService.CreateFrozenBrush(rgb);
@@ -521,6 +527,7 @@ public sealed class MediaWidget : IslandWidgetBase
             {
                 await _dispatcher.InvokeAsync(() =>
                 {
+                    if (requestId != Volatile.Read(ref _accentColorRequestId)) return;
                     AccentColor = Color.FromRgb(RgbColor.DefaultAccent.R, RgbColor.DefaultAccent.G, RgbColor.DefaultAccent.B);
                     AccentBrush = MediaColorService.DefaultAccentBrush;
                     WeakReferenceMessenger.Default.Send(new MediaAccentColorChangedMessage(null));
@@ -719,7 +726,7 @@ public sealed class MediaWidget : IslandWidgetBase
     /// </summary>
     private void EvaluateProgressTimerState()
     {
-        if (DisplayMode == WidgetDisplayMode.Expanded && IsPlaying)
+        if (DisplayMode == WidgetDisplayMode.Expanded && IsVisibleOnIsland && IsPlaying)
         {
             StartProgressTimer();
         }
@@ -764,6 +771,7 @@ public sealed class MediaWidget : IslandWidgetBase
     public override void SetDisplayState(WidgetDisplayMode mode, bool isVisible)
     {
         base.SetDisplayState(mode, isVisible);
+        EvaluateProgressTimerState();
         UpdateVisualizerState();
     }
 
@@ -916,7 +924,13 @@ public sealed class MediaWidget : IslandWidgetBase
 
             _mediaService.CurrentSessionChanged -= OnMediaServiceCurrentSessionChanged;
             UnhookCurrentSession();
-            _spectrumService?.Dispose();
+            // Do not dispose injected DI singleton _spectrumService; deactivate visualizer usage instead
+            _spectrumService?.UpdateActivation(new VisualizerActivationContext(
+                AudioVisualizerMode.Disabled,
+                IsMediaPlaying: false,
+                IsMediaWidgetVisible: false,
+                IslandState: IslandState.Hidden,
+                IsFullscreenSuppressed: false));
         }
 
         base.Dispose(disposing);

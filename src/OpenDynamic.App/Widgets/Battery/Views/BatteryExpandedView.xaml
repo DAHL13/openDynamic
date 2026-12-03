@@ -21,7 +21,7 @@
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,10">
             <TextBlock Text="Estado de Energía"
-                       Foreground="#88FFFFFF"
+                       Foreground="{DynamicResource AppTextMutedBrush}"
                        FontSize="11"
                        FontWeight="Medium" />
         </Grid>
@@ -38,11 +38,12 @@
                 <ProgressBar Height="14"
                              Minimum="0"
                              Maximum="100"
-                             Value="{Binding Percent, Mode=OneWay}">
+                             Value="{Binding Percent, Mode=OneWay}"
+                             AutomationProperties.Name="Nivel de carga de batería">
                     <ProgressBar.Template>
                         <ControlTemplate TargetType="ProgressBar">
                             <Grid x:Name="PART_Track" ClipToBounds="True">
-                                <Border Background="#33FFFFFF"
+                                <Border Background="{DynamicResource AppSubtleTrackBrush}"
                                         CornerRadius="7"
                                         Height="14" />
                                 <Border x:Name="PART_Indicator"
@@ -51,7 +52,7 @@
                                         Height="14">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#FFFFFFFF" />
+                                            <Setter Property="Background" Value="{DynamicResource AppTextPrimaryBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsCharging}" Value="True">
                                                     <Setter Property="Background" Value="#FF22C55E" />
@@ -75,7 +76,7 @@
             <!-- Big Percent Display -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Percent, StringFormat='{}{0}%'}"
-                           Foreground="#FFFFFFFF"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}"
                            FontSize="28"
                            FontWeight="Bold" />
                 <!-- Charging Icon -->
@@ -104,16 +105,16 @@
         <Grid Grid.Row="2">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Title}"
-                           Foreground="#FFFFFFFF"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            Margin="0,0,6,0" />
                 <TextBlock Text="•"
-                           Foreground="#66FFFFFF"
+                           Foreground="{DynamicResource AppTextMutedBrush}"
                            FontSize="12"
                            Margin="0,0,6,0" />
                 <TextBlock Text="{Binding Subtitle}"
-                           Foreground="#FFAAAAAA"
+                           Foreground="{DynamicResource AppTextSecondaryBrush}"
                            FontSize="12" />
             </StackPanel>
         </Grid>

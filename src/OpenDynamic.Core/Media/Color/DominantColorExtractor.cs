@@ -34,11 +34,18 @@ public static class DominantColorExtractor
 
         if (stride <= 0)
         {
-            stride = width * 4;
+            long defaultStride = (long)width * 4;
+            if (defaultStride > int.MaxValue)
+            {
+                return null;
+            }
+
+            stride = (int)defaultStride;
         }
 
-        int stepX = Math.Max(1, width / targetSampleSize);
-        int stepY = Math.Max(1, height / targetSampleSize);
+        int safeSampleSize = targetSampleSize > 0 ? targetSampleSize : 32;
+        int stepX = Math.Max(1, width / safeSampleSize);
+        int stepY = Math.Max(1, height / safeSampleSize);
 
         Span<double> bucketWeights = stackalloc double[BucketCount];
         Span<double> bucketSumR = stackalloc double[BucketCount];
@@ -48,14 +55,16 @@ public static class DominantColorExtractor
 
         for (int y = 0; y < height; y += stepY)
         {
-            int rowOffset = y * stride;
+            long rowOffset = (long)y * stride;
             for (int x = 0; x < width; x += stepX)
             {
-                int pixelOffset = rowOffset + (x * 4);
-                if (pixelOffset + 3 >= pixels.Length)
+                long pixelOffsetLong = rowOffset + ((long)x * 4);
+                if (pixelOffsetLong < 0 || pixelOffsetLong + 3 >= pixels.Length)
                 {
                     continue;
                 }
+
+                int pixelOffset = (int)pixelOffsetLong;
 
                 byte b = pixels[pixelOffset];
                 byte g = pixels[pixelOffset + 1];

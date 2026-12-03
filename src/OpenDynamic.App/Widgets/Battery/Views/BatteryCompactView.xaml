@@ -114,7 +114,7 @@
 
             <!-- Percent Text when not charging -->
             <TextBlock Text="{Binding Percent, StringFormat='{}{0}%'}"
-                       Foreground="#FFFFFFFF"
+                       Foreground="{DynamicResource AppTextPrimaryBrush}"
                        FontSize="11"
                        FontWeight="SemiBold">
                 <TextBlock.Style>

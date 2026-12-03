@@ -283,23 +283,32 @@ public partial class IslandWindow : Window
             _windowPositioner.ReassertTopmost(_hwnd);
         }
 
-        if (_fullscreenWatcher != null)
-        {
-            _fullscreenWatcher.SetIslandWindowHandle(_hwnd);
-            if (_settings.HideOnFullscreen)
-            {
-                _fullscreenWatcher.Start();
-            }
-            else
-            {
-                _fullscreenWatcher.Stop();
-                _orchestrator.ResumeFromFullscreen();
-                var mediaWidget = _orchestrator.RegisteredWidgets.OfType<Widgets.Media.MediaWidget>().FirstOrDefault();
-                mediaWidget?.SetFullscreenSuppressed(false);
-            }
-        }
+        RefreshFullscreenMonitoring();
+        RefreshPrivacyIndicators();
+    }
 
+    public void RefreshFullscreenMonitoring()
+    {
+        if (_fullscreenWatcher == null) return;
+
+        _fullscreenWatcher.SetIslandWindowHandle(_hwnd);
+        if (_settings.HideOnFullscreen)
+        {
+            _fullscreenWatcher.Start();
+        }
+        else
+        {
+            _fullscreenWatcher.Stop();
+            _orchestrator.ResumeFromFullscreen();
+            var mediaWidget = _orchestrator.RegisteredWidgets.OfType<Widgets.Media.MediaWidget>().FirstOrDefault();
+            mediaWidget?.SetFullscreenSuppressed(false);
+        }
+    }
+
+    public void RefreshPrivacyIndicators()
+    {
         UpdatePrivacyDots(_privacyMonitor?.CurrentState ?? Core.Privacy.PrivacyAccessState.Empty);
+        CheckAndApplyHiddenVisibility();
     }
 
     private void OnPrivacyStateChanged(object? sender, Core.Privacy.PrivacyAccessState state)
@@ -614,32 +623,12 @@ public partial class IslandWindow : Window
         switch (eventCode)
         {
             case NativeMethods.PBT_APMSUSPEND:
-                Log.Information("System suspending (PBT_APMSUSPEND). Halting timers and rendering loops.");
-                _hoverEnterTimer.Stop();
-                _hoverLeaveTimer.Stop();
-                _orchestrator.SuspendForPower();
-                _networkService?.NotifySuspended();
-                _deviceService?.NotifySuspended();
-                _clipboardService?.NotifySuspended();
-                _screenshotWatcherService?.NotifySuspended();
-                _energySaverService?.NotifySuspended();
+                HandlePowerSuspend("WM_POWERBROADCAST PBT_APMSUSPEND");
                 break;
 
             case NativeMethods.PBT_APMRESUMEAUTOMATIC:
             case NativeMethods.PBT_APMRESUMESUSPEND:
-                Log.Information("System resuming from sleep (0x{EventCode:X4}). Repositioning and restoring state...", eventCode);
-                _orchestrator.ResumeFromPower();
-                if (_hwnd != IntPtr.Zero)
-                {
-                    _windowPositioner.PositionWindow(_hwnd);
-                    _windowPositioner.ReassertTopmost(_hwnd);
-                }
-                _powerService?.RefreshPowerStatus(isInitial: false);
-                _networkService?.NotifyResumed();
-                _deviceService?.NotifyResumed();
-                _clipboardService?.NotifyResumed();
-                _screenshotWatcherService?.NotifyResumed();
-                _energySaverService?.NotifyResumed();
+                HandlePowerResume($"WM_POWERBROADCAST 0x{eventCode:X4}");
                 break;
 
             case NativeMethods.PBT_APMPOWERSTATUSCHANGE: // 0x000A
@@ -687,33 +676,59 @@ public partial class IslandWindow : Window
         }
     }
 
+    private void HandlePowerSuspend(string source)
+    {
+        if (_orchestrator.IsPowerSuspended)
+        {
+            Log.Debug("Ignoring duplicate power suspend notification from {Source}.", source);
+            return;
+        }
+
+        Log.Information("System suspending ({Source}). Halting timers and rendering loops.", source);
+        _hoverEnterTimer.Stop();
+        _hoverLeaveTimer.Stop();
+        _orchestrator.SuspendForPower();
+        _networkService?.NotifySuspended();
+        _deviceService?.NotifySuspended();
+        _clipboardService?.NotifySuspended();
+        _screenshotWatcherService?.NotifySuspended();
+        _energySaverService?.NotifySuspended();
+    }
+
+    private void HandlePowerResume(string source)
+    {
+        if (!_orchestrator.IsPowerSuspended)
+        {
+            Log.Debug("Ignoring duplicate power resume notification from {Source}.", source);
+            return;
+        }
+
+        Log.Information("System resuming from sleep ({Source}). Repositioning and restoring state...", source);
+        _orchestrator.ResumeFromPower();
+        if (_hwnd != IntPtr.Zero)
+        {
+            _windowPositioner.PositionWindow(_hwnd);
+            _windowPositioner.ReassertTopmost(_hwnd);
+        }
+        _powerService?.RefreshPowerStatus(isInitial: false);
+        _networkService?.NotifyResumed();
+        _deviceService?.NotifyResumed();
+        _clipboardService?.NotifyResumed();
+        _screenshotWatcherService?.NotifyResumed();
+        _energySaverService?.NotifyResumed();
+    }
+
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
     {
         Log.Information("SystemEvents.PowerModeChanged received: {Mode}", e.Mode);
         switch (e.Mode)
         {
             case PowerModes.Suspend:
-                Dispatcher.InvokeAsync(() =>
-                {
-                    _hoverEnterTimer.Stop();
-                    _hoverLeaveTimer.Stop();
-                    _orchestrator.SuspendForPower();
-                    _energySaverService?.NotifySuspended();
-                });
+                Dispatcher.InvokeAsync(() => HandlePowerSuspend("SystemEvents.PowerModeChanged.Suspend"));
                 break;
 
             case PowerModes.Resume:
-                Dispatcher.InvokeAsync(() =>
-                {
-                    _orchestrator.ResumeFromPower();
-                    if (_hwnd != IntPtr.Zero)
-                    {
-                        _windowPositioner.PositionWindow(_hwnd);
-                        _windowPositioner.ReassertTopmost(_hwnd);
-                    }
-                    _powerService?.RefreshPowerStatus(isInitial: false);
-                    _energySaverService?.NotifyResumed();
-                });
+                Dispatcher.InvokeAsync(() => HandlePowerResume("SystemEvents.PowerModeChanged.Resume"));
                 break;
         }
     }
@@ -916,7 +931,9 @@ public partial class IslandWindow : Window
                 _hoverLeaveTimer.Stop();
             }
 
-            if (!_orchestrator.IsHovering && !_hoverEnterTimer.IsEnabled)
+            if (_orchestrator.StateMachine.CurrentState != IslandState.Expanded &&
+                !_orchestrator.IsHovering &&
+                !_hoverEnterTimer.IsEnabled)
             {
                 Log.Debug("[Hover] Enter Timer Started");
                 _hoverEnterTimer.Start();
@@ -1025,9 +1042,19 @@ public partial class IslandWindow : Window
             _hoverEnterTimer.Stop();
             _hoverLeaveTimer.Stop();
 
-            if (_orchestrator.ActivePrimaryWidget?.IsTransient == true ||
-                _orchestrator.ActivePrimaryWidget is Widgets.EnergySaver.EnergySaverWidget ||
-                _orchestrator.ActivePrimaryWidget is Widgets.Battery.BatteryWidget)
+            if (_orchestrator.StateMachine.CurrentState == IslandState.Expanded &&
+                IsInteractiveChildSource(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
+            var activePrimary = _orchestrator.ActivePrimaryWidget;
+            if (activePrimary?.IsTransient == true ||
+                (activePrimary is Widgets.IslandWidgetBase widgetBase && widgetBase.HasPausedTransientExpansion) ||
+                activePrimary is Widgets.EnergySaver.EnergySaverWidget ||
+                activePrimary is Widgets.Battery.BatteryWidget ||
+                activePrimary is Widgets.Clipboard.ClipboardWidget ||
+                activePrimary is Widgets.Screenshot.ScreenshotWidget)
             {
                 Log.Information("Transient alert capsule clicked. Expanding and keeping deployed until exit.");
                 _orchestrator.RequestExpand();
@@ -1132,6 +1159,34 @@ public partial class IslandWindow : Window
         }
     }
 
+    private bool IsInteractionDragOrCaptureActive() =>
+        _orchestrator.ActivePrimaryWidget is Widgets.Screenshot.ScreenshotWidget { IsFileDragInProgress: true } ||
+        Mouse.Captured != null;
+
+    private static bool IsInteractiveChildSource(DependencyObject? source)
+    {
+        var current = source;
+        while (current != null)
+        {
+            if (current is System.Windows.Controls.Primitives.ButtonBase
+                or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.Primitives.RangeBase
+                or System.Windows.Controls.Primitives.ScrollBar
+                or System.Windows.Controls.Primitives.Thumb
+                or System.Windows.Controls.Primitives.Selector
+                or System.Windows.Controls.ScrollViewer)
+            {
+                return true;
+            }
+
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return false;
+    }
+
     private void OnHoverLeaveTimerTick(object? sender, EventArgs e)
     {
         _hoverLeaveTimer.Stop();
@@ -1139,6 +1194,13 @@ public partial class IslandWindow : Window
 
         if (!IsPhysicalCursorOverInteractiveZone())
         {
+            if (IsInteractionDragOrCaptureActive())
+            {
+                // Defer hover-leave collapse while a screenshot FileDrop drag or slider mouse capture is in progress
+                _hoverLeaveTimer.Start();
+                return;
+            }
+
             Log.Debug("[Hover] Leave Timer Fired -> Collapsing");
 
             if (_orchestrator.IsHovering)
@@ -1155,8 +1217,8 @@ public partial class IslandWindow : Window
         }
         else
         {
-            // Cursor re-entered the interactive zone before leave timer expired: preserve or re-trigger hover
-            if (!_orchestrator.IsHovering && !_hoverEnterTimer.IsEnabled)
+            // Cursor re-entered the interactive zone before leave timer expired: preserve or re-trigger hover when collapsed
+            if (state != IslandState.Expanded && !_orchestrator.IsHovering && !_hoverEnterTimer.IsEnabled)
             {
                 Log.Debug("[Hover] Enter Timer Started (Re-entered during leave grace period)");
                 _hoverEnterTimer.Start();

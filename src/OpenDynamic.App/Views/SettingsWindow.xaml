@@ -9,8 +9,8 @@
         Height="680" Width="640"
         MinHeight="550" MinWidth="520"
         WindowStartupLocation="CenterScreen"
-        Background="#131418"
-        Foreground="#F0F2F5"
+        Background="{DynamicResource AppSettingsWindowBackgroundBrush}"
+        Foreground="{DynamicResource AppSettingsTextPrimaryBrush}"
         FontFamily="Segoe UI Variable, Segoe UI, sans-serif">
 
     <Window.Resources>
@@ -22,11 +22,11 @@
 
         <!-- Card container style -->
         <Style x:Key="SettingCard" TargetType="Border">
-            <Setter Property="Background" Value="#1C1E24"/>
+            <Setter Property="Background" Value="{DynamicResource AppSettingsCardBackgroundBrush}"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="16"/>
             <Setter Property="Margin" Value="0,0,0,12"/>
-            <Setter Property="BorderBrush" Value="#2A2D36"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppSettingsCardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
@@ -34,14 +34,14 @@
         <Style TargetType="Slider">
             <Setter Property="Margin" Value="0,6,0,0"/>
             <Setter Property="IsSnapToTickEnabled" Value="False"/>
-            <Setter Property="Foreground" Value="#60A5FA"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSettingsAccentBrush}"/>
         </Style>
 
         <!-- Header Label style -->
         <Style x:Key="SectionHeader" TargetType="TextBlock">
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#60A5FA"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSettingsAccentBrush}"/>
             <Setter Property="Margin" Value="0,0,0,12"/>
         </Style>
 
@@ -49,13 +49,13 @@
         <Style x:Key="SettingTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="Medium"/>
-            <Setter Property="Foreground" Value="#F3F4F6"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSettingsTextPrimaryBrush}"/>
         </Style>
 
         <!-- Setting description style -->
         <Style x:Key="SettingDesc" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Foreground" Value="#9CA3AF"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSettingsTextMutedBrush}"/>
             <Setter Property="Margin" Value="0,2,0,0"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
@@ -64,7 +64,7 @@
         <Style x:Key="ValueBadge" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#38BDF8"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSettingsBadgeBrush}"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -186,8 +186,8 @@
                                       MinWidth="{TemplateBinding ActualWidth}"
                                       MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                     <Border x:Name="DropDownBorder"
-                                            Background="#1C1C1E"
-                                            BorderBrush="#3B4252"
+                                            Background="{DynamicResource AppSettingsInputBackgroundBrush}"
+                                            BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="6"
                                             Margin="0,3,0,3"
@@ -224,7 +224,7 @@
         </Grid.RowDefinitions>
 
         <!-- Top Header Banner -->
-        <Border Grid.Row="0" Background="#181920" BorderBrush="#252730" BorderThickness="0,0,0,1" Padding="20,16">
+        <Border Grid.Row="0" Background="{DynamicResource AppSettingsHeaderBackgroundBrush}" BorderBrush="{DynamicResource AppSettingsHeaderBorderBrush}" BorderThickness="0,0,0,1" Padding="20,16">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -237,12 +237,12 @@
                         <Border Background="#2563EB" CornerRadius="8" Width="28" Height="16" Margin="0,0,10,0">
                             <Ellipse Fill="#FFFFFF" Width="4" Height="4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="openDynamic" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF"/>
-                        <Border Background="#2D3748" CornerRadius="4" Padding="6,2" Margin="10,0,0,0">
-                            <TextBlock Text="Ajustes" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                        <TextBlock Text="openDynamic" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}"/>
+                        <Border Background="{DynamicResource AppSettingsCardBackgroundBrush}" BorderBrush="{DynamicResource AppSettingsCardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="10,0,0,0">
+                            <TextBlock Text="Ajustes" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AppSettingsTextMutedBrush}"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="Configuración en vivo de la Dynamic Island para Windows" FontSize="12" Foreground="#9CA3AF" Margin="38,2,0,0"/>
+                    <TextBlock Text="Configuración en vivo de la Dynamic Island para Windows" FontSize="12" Foreground="{DynamicResource AppSettingsTextMutedBrush}" Margin="38,2,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -253,7 +253,7 @@
                 <Style TargetType="TabItem">
                     <Setter Property="FontSize" Value="13"/>
                     <Setter Property="FontWeight" Value="Medium"/>
-                    <Setter Property="Foreground" Value="#9CA3AF"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AppSettingsTextMutedBrush}"/>
                     <Setter Property="Padding" Value="14,8"/>
                     <Setter Property="Margin" Value="0,0,6,0"/>
                     <Setter Property="Template">
@@ -264,8 +264,8 @@
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="#252834"/>
-                                        <Setter Property="Foreground" Value="#38BDF8"/>
+                                        <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource AppSettingsCardBackgroundBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSettingsBadgeBrush}"/>
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
@@ -294,7 +294,7 @@
                                           ItemsSource="{Binding AvailableMonitors}"
                                           SelectedIndex="{Binding TargetMonitorIndex}"
                                           Height="32" VerticalContentAlignment="Center"
-                                          Background="#1C1C1E" Foreground="#FFFFFF" BorderBrush="#3B4252"/>
+                                          Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"/>
                             </Grid>
                         </Border>
 
@@ -419,7 +419,7 @@
                                               SelectedItem="{Binding SelectedClockTimeFormatOption, Mode=TwoWay}"
                                               DisplayMemberPath="DisplayName"
                                               Height="32" VerticalContentAlignment="Center"
-                                              Background="#1C1C1E" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                              Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                               IsEnabled="{Binding EnableAmbientClock}"
                                               AutomationProperties.Name="Formato de hora"/>
                                 </Grid>
@@ -491,7 +491,11 @@
                                         <TextBlock Text="Monitoreo de GPU (Experimental)" FontSize="12" Foreground="#CBD5E1"/>
                                         <TextBlock Text="Usa contadores de rendimiento de Windows (requiere más recursos)." Style="{StaticResource SettingDesc}"/>
                                     </StackPanel>
-                                    <CheckBox IsChecked="{Binding EnableGpuMonitoring}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <CheckBox IsChecked="{Binding EnableGpuMonitoring}"
+                                              IsEnabled="{Binding EnableHardwareMonitoring}"
+                                              AutomationProperties.Name="Monitoreo de GPU (Experimental)"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -576,7 +580,7 @@
                                               SelectedItem="{Binding SelectedVisualizerModeOption}"
                                               DisplayMemberPath="DisplayName"
                                               Height="32" VerticalContentAlignment="Center"
-                                              Background="#1C1C1E" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                              Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                               AutomationProperties.Name="Modo del visualizador de audio"
                                               AutomationProperties.HelpText="Selecciona entre visualizador en tiempo real (WASAPI), simulado o desactivado"/>
                                 </Grid>
@@ -744,8 +748,8 @@
                                 <!-- Multi-Timer Management Section (Phase 12) -->
                                 <Border Margin="0,14,0,0" Padding="0,10,0,0" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="Temporizadores configurados (máx. 5)" Style="{StaticResource SettingDesc}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock Text="Edita los nombres o añade nuevos. Sin robo de foco en la Dynamic Island." FontSize="11" Foreground="{DynamicResource AppTextMutedBrush}" Margin="0,2,0,8"/>
+                                        <TextBlock Text="Temporizadores configurados (máx. 5)" Style="{StaticResource SettingDesc}" FontWeight="SemiBold" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}"/>
+                                        <TextBlock Text="Edita los nombres o añade nuevos. Sin robo de foco en la Dynamic Island." FontSize="11" Foreground="{DynamicResource AppSettingsTextMutedBrush}" Margin="0,2,0,8"/>
 
                                         <!-- Timers List -->
                                         <ItemsControl ItemsSource="{Binding EditableTimers}">
@@ -761,12 +765,12 @@
                                                         <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
                                                                  Height="28" VerticalContentAlignment="Center"
                                                                  Padding="6,0" Margin="0,0,8,0"
-                                                                 Background="#242732" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                                                 Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                                                  AutomationProperties.Name="Etiqueta del temporizador"/>
 
                                                         <TextBlock Grid.Column="1" Text="{Binding DurationDisplay}"
                                                                    VerticalAlignment="Center" Margin="0,0,8,0"
-                                                                   FontSize="11" Foreground="{DynamicResource AppTextMutedBrush}"/>
+                                                                   FontSize="11" Foreground="{DynamicResource AppSettingsTextMutedBrush}"/>
 
                                                         <Button Grid.Column="2" Content="✕"
                                                                 Command="{Binding DataContext.DeleteCustomTimerCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -791,12 +795,12 @@
                                             <TextBox Text="{Binding NewTimerLabel, UpdateSourceTrigger=PropertyChanged}"
                                                      Height="30" VerticalContentAlignment="Center"
                                                      Padding="8,0" Margin="0,0,8,0"
-                                                     Background="#242732" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                                     Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                                      AutomationProperties.Name="Nombre del nuevo temporizador"/>
 
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                                                 <TextBlock Text="{Binding NewTimerDurationMinutes, StringFormat='{}{0} min'}"
-                                                           FontSize="11" Foreground="{DynamicResource AppTextMutedBrush}"
+                                                           FontSize="11" Foreground="{DynamicResource AppSettingsTextMutedBrush}"
                                                            VerticalAlignment="Center" Margin="0,0,6,0"/>
                                                 <Slider Minimum="1" Maximum="120" Value="{Binding NewTimerDurationMinutes}" Width="90" SmallChange="1"
                                                         AutomationProperties.Name="Duración en minutos del nuevo temporizador"/>
@@ -914,7 +918,7 @@
                                         <TextBox Text="{Binding NewIgnoredDeviceName, UpdateSourceTrigger=PropertyChanged}"
                                                  Height="30" VerticalContentAlignment="Center"
                                                  Padding="8,0" Margin="0,0,8,0"
-                                                 Background="#242732" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                                 Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                                  AutomationProperties.Name="Nombre de dispositivo a ignorar"/>
                                         <Button Grid.Column="1" Content="Añadir"
                                                 Command="{Binding AddIgnoredDeviceCommand}"
@@ -1104,7 +1108,7 @@
                                     <TextBox Grid.Column="0"
                                              Text="{Binding AdditionalScreenshotFolder, UpdateSourceTrigger=LostFocus}"
                                              IsEnabled="{Binding EnableScreenshotWidget}"
-                                             Height="32" Padding="8,6" Background="#111827" Foreground="White" BorderBrush="#374151" BorderThickness="1"
+                                             Height="32" Padding="8,6" Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}" BorderThickness="1"
                                              VerticalContentAlignment="Center" AutomationProperties.Name="Ruta de carpeta adicional de capturas"/>
                                     <Button Grid.Column="2" Content="Elegir..."
                                             Command="{Binding BrowseAdditionalScreenshotFolderCommand}"
@@ -1306,17 +1310,17 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox Text="{Binding NewIgnoredPrivacyApp, UpdateSourceTrigger=PropertyChanged}"
-                                             Height="32" Padding="8,6" Background="#111827" Foreground="White" BorderBrush="#374151" BorderThickness="1"
+                                             Height="32" Padding="8,6" Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}" BorderThickness="1"
                                              VerticalContentAlignment="Center" AutomationProperties.Name="Nueva aplicación ignorada"/>
                                     <Button Grid.Column="2" Content="Añadir"
                                             Command="{Binding AddIgnoredPrivacyAppCommand}"
-                                            Height="32" Padding="14,0" Background="#252A36" Foreground="#60A5FA" BorderBrush="#374151" BorderThickness="1"
+                                            Height="32" Padding="14,0" Background="{DynamicResource AppSettingsButtonBackgroundBrush}" Foreground="{DynamicResource AppSettingsAccentBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}" BorderThickness="1"
                                             AutomationProperties.Name="Añadir aplicación ignorada"/>
                                 </Grid>
 
                                 <ListBox ItemsSource="{Binding IgnoredPrivacyApps}"
                                          SelectedItem="{Binding SelectedIgnoredPrivacyApp}"
-                                         MaxHeight="120" Background="#111827" Foreground="White" BorderBrush="#374151" BorderThickness="1" Margin="0,0,0,8">
+                                         MaxHeight="120" Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}" BorderThickness="1" Margin="0,0,0,8">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Grid Margin="4,2">
@@ -1324,7 +1328,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding}" Foreground="White" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" VerticalAlignment="Center"/>
                                                 <Button Grid.Column="1" Content="✕"
                                                         Command="{Binding DataContext.RemoveIgnoredPrivacyAppCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                         CommandParameter="{Binding}"
@@ -1357,7 +1361,7 @@
                                     <TextBox Text="{Binding ToggleIslandHotkey, UpdateSourceTrigger=LostFocus}"
                                              Height="32" VerticalContentAlignment="Center"
                                              Padding="8,0"
-                                             Background="#242732" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                             Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                              FontSize="13"/>
                                     <Button Grid.Column="1" Content="Aplicar Atajo"
                                             Command="{Binding ApplyHotkeyCommand}"
@@ -1394,7 +1398,7 @@
                                               SelectedItem="{Binding SelectedMotionModeOption}"
                                               DisplayMemberPath="DisplayName"
                                               Height="32" VerticalContentAlignment="Center"
-                                              Background="#1C1C1E" Foreground="#FFFFFF" BorderBrush="#3B4252"
+                                              Background="{DynamicResource AppSettingsInputBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"
                                               AutomationProperties.Name="Modo de animaciones y movimiento"/>
                                 </Grid>
                                 <Border Background="#1E232F" BorderBrush="#374151" BorderThickness="1" CornerRadius="6"
@@ -1458,13 +1462,13 @@
         </TabControl>
 
         <!-- Bottom Footer -->
-        <Border Grid.Row="2" Background="#181920" BorderBrush="#252730" BorderThickness="0,1,0,0" Padding="20,12">
+        <Border Grid.Row="2" Background="{DynamicResource AppSettingsHeaderBackgroundBrush}" BorderBrush="{DynamicResource AppSettingsHeaderBorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
             <Grid>
-                <TextBlock Text="openDynamic • Hito M5 (Bandeja, Ajustes y Atajos)" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center"/>
+                <TextBlock Text="openDynamic • v2.0.0" FontSize="11.5" Foreground="{DynamicResource AppSettingsTextMutedBrush}" VerticalAlignment="Center"/>
                 <Button Content="Cerrar" Click="OnCloseClicked"
                         HorizontalAlignment="Right"
                         Height="32" Padding="20,0"
-                        Background="#2B303C" Foreground="#E2E8F0" BorderBrush="#3B4252"/>
+                        Background="{DynamicResource AppSettingsButtonBackgroundBrush}" Foreground="{DynamicResource AppSettingsTextPrimaryBrush}" BorderBrush="{DynamicResource AppSettingsInputBorderBrush}"/>
             </Grid>
         </Border>
     </Grid>

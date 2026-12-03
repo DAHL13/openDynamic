@@ -137,4 +137,19 @@ public sealed class FileStabilityPolicyTests
             }
         }
     }
+
+    [Fact]
+    public void Constructor_NonPositivePollOrNegativeDurations_FallBackToSafeDefaults()
+    {
+        var clock = new FakeTimeProvider();
+        var policy = new FileStabilityPolicy(
+            clock,
+            stableDuration: TimeSpan.FromMilliseconds(-50),
+            maxWaitDuration: TimeSpan.FromMilliseconds(-100),
+            pollInterval: TimeSpan.Zero);
+
+        Assert.Equal(FileStabilityPolicy.DefaultStableDuration, policy.StableDuration);
+        Assert.Equal(FileStabilityPolicy.DefaultMaxWaitDuration, policy.MaxWaitDuration);
+        Assert.Equal(FileStabilityPolicy.DefaultPollInterval, policy.PollInterval);
+    }
 }

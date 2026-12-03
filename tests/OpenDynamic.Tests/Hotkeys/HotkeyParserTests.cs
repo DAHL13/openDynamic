@@ -14,6 +14,7 @@ public sealed class HotkeyParserTests
     [InlineData("Windows+Control+Tab", HotkeyModifiers.Windows | HotkeyModifiers.Control, 0x09u, "Win+Ctrl+Tab")]
     [InlineData("Alt+Escape", HotkeyModifiers.Alt, 0x1Bu, "Alt+Escape")]
     [InlineData("Ctrl+MediaPlayPause", HotkeyModifiers.Control, 0xB3u, "Ctrl+Mediaplaypause")]
+    [InlineData("ctrl+f12", HotkeyModifiers.Control, 0x7Bu, "Ctrl+F12")]
     public void TryParse_ValidInputs_ParsesCorrectly(string input, HotkeyModifiers expectedMods, uint expectedVk, string expectedNormalized)
     {
         bool success = HotkeyParser.TryParse(input, out var def, out var error);
@@ -36,6 +37,12 @@ public sealed class HotkeyParserTests
     [InlineData("Win+Ctrl")]
     [InlineData("Ctrl+Alt+InvalidKeyNameXYZ")]
     [InlineData("Ctrl+A+B")]
+    [InlineData("A")]
+    [InlineData("F5")]
+    [InlineData("Ctrl+Ctrl+A")]
+    [InlineData("Win+Win+I")]
+    [InlineData("Ctrl++A")]
+    [InlineData("+Ctrl+A")]
     public void TryParse_InvalidInputs_ReturnsFalseWithError(string? input)
     {
         bool success = HotkeyParser.TryParse(input, out var def, out var error);

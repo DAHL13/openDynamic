@@ -71,9 +71,20 @@ public class VolumeCalculatorTests
     [InlineData(0.66f, false, VolumeIconType.Medium)]
     [InlineData(0.85f, false, VolumeIconType.High)]
     [InlineData(1.0f, false, VolumeIconType.High)]
+    [InlineData(float.NaN, false, VolumeIconType.Muted)]
+    [InlineData(float.PositiveInfinity, false, VolumeIconType.Muted)]
+    [InlineData(float.NegativeInfinity, false, VolumeIconType.Muted)]
     public void GetVolumeIconType_MapsCorrectIcon(float level, bool isMuted, VolumeIconType expectedIcon)
     {
         var icon = VolumeCalculator.GetVolumeIconType(level, isMuted);
         Assert.Equal(expectedIcon, icon);
+    }
+
+    [Fact]
+    public void CalculateLevelStep_NonFiniteOrNonPositiveStep_PreservesCurrentNormalized()
+    {
+        Assert.Equal(0.5f, VolumeCalculator.CalculateLevelStep(0.5f, 120, float.NaN), precision: 4);
+        Assert.Equal(0.5f, VolumeCalculator.CalculateLevelStep(0.5f, 120, -0.1f), precision: 4);
+        Assert.Equal(0.0f, VolumeCalculator.CalculateLevelStep(float.PositiveInfinity, 0), precision: 4);
     }
 }

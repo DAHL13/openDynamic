@@ -21,8 +21,6 @@ public sealed class NetworkWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private NetworkState _state = NetworkState.Disconnected;
     private NetworkType _type = NetworkType.Other;
@@ -122,8 +120,11 @@ public sealed class NetworkWidget : IslandWidgetBase
                 snapshot.State, snapshot.Type, duration.TotalSeconds);
 
             // Activate transient notice with priority 65
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultNetworkPriority);
-            ResetTransientTimer(duration);
+            ActivateTransientOrKeepExpanded(duration, _settings.DefaultNetworkPriority, () =>
+            {
+                Log.Debug("NetworkWidget transient lifespan expired. Deactivating.");
+                Deactivate();
+            });
         });
     }
 
@@ -151,21 +152,19 @@ public sealed class NetworkWidget : IslandWidgetBase
         }
     }
 
-    private void ResetTransientTimer(TimeSpan duration)
+    public override void OnExpand()
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-            Log.Debug("NetworkWidget transient lifespan expired. Deactivating.");
-            Deactivate();
-        };
-        _transientTimer.Start();
+            Log.Debug("NetworkWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     public override UserControl? CreateCompactView() => new NetworkCompactView { DataContext = this };
@@ -178,8 +177,7 @@ public sealed class NetworkWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _networkService.NetworkAlertTriggered -= OnNetworkAlertTriggered;
         }
 

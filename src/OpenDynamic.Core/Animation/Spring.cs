@@ -74,8 +74,17 @@ public sealed class Spring
     /// <param name="dt">Time step in seconds.</param>
     public void Step(double dt)
     {
-        if (dt <= 0.0)
+        if (!double.IsFinite(dt) || dt <= 0.0)
         {
+            return;
+        }
+
+        if (!double.IsFinite(Value) || !double.IsFinite(Target) || !double.IsFinite(Velocity))
+        {
+            double safeTarget = double.IsFinite(Target) ? Target : 0.0;
+            Target = safeTarget;
+            Value = safeTarget;
+            Velocity = 0.0;
             return;
         }
 
@@ -86,14 +95,19 @@ public sealed class Spring
             return;
         }
 
+        // Cap elapsed time to avoid integer overflow or excessive sub-step loops after stalls
+        double clampedDt = Math.Min(dt, 10.0);
+
         // Sub-stepping to prevent divergence when dt is large
-        int n = Math.Max(1, (int)Math.Ceiling(dt / DefaultSubStep));
-        double s = dt / n;
-        double mass = Mass <= 0.0 ? 1.0 : Mass;
+        int n = Math.Max(1, (int)Math.Ceiling(clampedDt / DefaultSubStep));
+        double s = clampedDt / n;
+        double mass = double.IsFinite(Mass) && Mass > 0.0 ? Mass : 1.0;
+        double stiffness = double.IsFinite(Stiffness) && Stiffness >= 0.0 ? Stiffness : 0.0;
+        double damping = double.IsFinite(Damping) && Damping >= 0.0 ? Damping : 0.0;
 
         for (int i = 0; i < n; i++)
         {
-            double force = -Stiffness * (Value - Target) - Damping * Velocity;
+            double force = -stiffness * (Value - Target) - damping * Velocity;
             double acceleration = force / mass;
 
             // Symplectic Euler integration

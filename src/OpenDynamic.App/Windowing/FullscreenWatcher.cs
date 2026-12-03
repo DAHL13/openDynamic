@@ -221,7 +221,8 @@ public sealed class FullscreenWatcher : IDisposable
                 ? NativeMethods.MonitorFromWindow(_islandHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST)
                 : IntPtr.Zero;
 
-            bool isOnTargetMonitor = islandMonitor == IntPtr.Zero || foregroundMonitor == IntPtr.Zero || foregroundMonitor == islandMonitor;
+            bool isOnTargetMonitor = islandMonitor == IntPtr.Zero ||
+                (foregroundMonitor != IntPtr.Zero && foregroundMonitor == islandMonitor);
 
             // 1. Check SHQueryUserNotificationState
             int hr = NativeMethods.SHQueryUserNotificationState(out var queryState);
@@ -283,7 +284,7 @@ public sealed class FullscreenWatcher : IDisposable
         if (_isDisposed) return;
         _isDisposed = true;
 
-        Stop();
         FullscreenChanged = null;
+        Stop();
     }
 }

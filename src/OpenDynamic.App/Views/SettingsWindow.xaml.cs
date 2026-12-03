@@ -84,4 +84,10 @@ public partial class SettingsWindow : Window
         _allowRealClose = true;
         Close();
     }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        ViewModel.Dispose();
+        base.OnClosed(e);
+    }
 }

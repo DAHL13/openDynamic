@@ -293,9 +293,14 @@ public sealed class IslandDebugWindow : Window
         {
             Interval = TimeSpan.FromSeconds(1)
         };
-        _telemetryTimer.Tick += (s, e) => UpdateTelemetry();
+        _telemetryTimer.Tick += OnTelemetryTick;
         _telemetryTimer.Start();
 
+        UpdateTelemetry();
+    }
+
+    private void OnTelemetryTick(object? sender, EventArgs e)
+    {
         UpdateTelemetry();
     }
 
@@ -315,7 +320,11 @@ public sealed class IslandDebugWindow : Window
             _timersBlock.Text = $"Timers / Render: TransientTimer={(hasTransientTimer ? "ACTIVO" : "Inactivo")} | RenderLoop={(_animator.IsSubscribed ? "ACTIVO" : "Desuscrito")}";
             _timersBlock.Foreground = (hasTransientTimer || _animator.IsSubscribed) ? Brushes.LightSkyBlue : Brushes.LightGray;
 
-            double workingSetMb = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0);
+            double workingSetMb;
+            using (var currentProcess = System.Diagnostics.Process.GetCurrentProcess())
+            {
+                workingSetMb = currentProcess.WorkingSet64 / (1024.0 * 1024.0);
+            }
             double gcTotalMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
             _memoryBlock.Text = $"Memoria: Working Set: {workingSetMb:F1} MB (Meta: < 100 MB) | Heap GC: {gcTotalMb:F1} MB";
             _memoryBlock.Foreground = workingSetMb < 100.0 ? Brushes.LightGreen : Brushes.Orange;
@@ -350,6 +359,7 @@ public sealed class IslandDebugWindow : Window
         var btn = new Button
         {
             Content = label,
+            Focusable = false,
             Margin = new Thickness(4),
             Padding = new Thickness(8, 6, 8, 6),
             Background = new SolidColorBrush(Color.FromRgb(63, 63, 70)),
@@ -357,6 +367,7 @@ public sealed class IslandDebugWindow : Window
             BorderThickness = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand
         };
+        System.Windows.Automation.AutomationProperties.SetName(btn, label);
         btn.Click += (_, _) => action();
         return btn;
     }
@@ -364,6 +375,7 @@ public sealed class IslandDebugWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _telemetryTimer.Stop();
+        _telemetryTimer.Tick -= OnTelemetryTick;
         _animator.FrameUpdated -= OnAnimatorUpdated;
         _animator.Settled -= OnAnimatorUpdated;
         _animator.Started -= OnAnimatorUpdated;

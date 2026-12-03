@@ -76,6 +76,32 @@ public sealed class TimingUiCoordinator : IDisposable
     }
 
     /// <summary>
+    /// Disconnects the TimerWidget callbacks on disposal.
+    /// </summary>
+    public void UnregisterTimerWidget()
+    {
+        lock (_lock)
+        {
+            _isTimerWidgetActive = null;
+            _refreshTimerWidget = null;
+        }
+        EvaluateTimerState();
+    }
+
+    /// <summary>
+    /// Disconnects the StopwatchWidget callbacks on disposal.
+    /// </summary>
+    public void UnregisterStopwatchWidget()
+    {
+        lock (_lock)
+        {
+            _isStopwatchWidgetActive = null;
+            _refreshStopwatchWidget = null;
+        }
+        EvaluateTimerState();
+    }
+
+    /// <summary>
     /// Evaluates active widget states and starts, adjusts interval, or stops the shared UI timer.
     /// </summary>
     public void EvaluateTimerState()

@@ -21,8 +21,6 @@ public sealed class DeviceWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private DeviceEventType _eventType = DeviceEventType.Connected;
     private DeviceCategory _category = DeviceCategory.Other;
@@ -154,26 +152,27 @@ public sealed class DeviceWidget : IslandWidgetBase
                 devEvent.Category, devEvent.Type, duration.TotalSeconds);
 
             // Activate transient notice with priority 60
-            Activate(transientDuration: duration, priorityOverride: _settings.DefaultDevicePriority);
-            ResetTransientTimer(duration);
+            ActivateTransientOrKeepExpanded(duration, _settings.DefaultDevicePriority, () =>
+            {
+                Log.Debug("DeviceWidget transient lifespan expired. Deactivating.");
+                Deactivate();
+            });
         });
     }
 
-    private void ResetTransientTimer(TimeSpan duration)
+    public override void OnExpand()
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        base.OnExpand();
+        PauseTransientTimerOnExpand();
+    }
+
+    public override void OnCollapse()
+    {
+        base.OnCollapse();
+        if (TryCompleteTransientExpansion())
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-            Log.Debug("DeviceWidget transient lifespan expired. Deactivating.");
-            Deactivate();
-        };
-        _transientTimer.Start();
+            Log.Debug("DeviceWidget: Collapsed after user exit. Deactivating transient alert.");
+        }
     }
 
     public override UserControl? CreateCompactView() => new DeviceCompactView { DataContext = this };
@@ -186,8 +185,7 @@ public sealed class DeviceWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _deviceService.DeviceAlertTriggered -= OnDeviceAlertTriggered;
         }
 

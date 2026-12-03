@@ -283,12 +283,20 @@ public sealed class HardwareWidget : IslandWidgetBase
 
     private void OnResourceProfileChanged(object? sender, ResourceProfile profile)
     {
-        if (_sampleTimer != null && profile.HardwareSamplingInterval > TimeSpan.Zero)
+        if (profile.HardwareSamplingInterval <= TimeSpan.Zero)
         {
-            _sampleTimer.Interval = profile.HardwareSamplingInterval;
-            Log.Information("HardwareWidget: Telemetry sampling interval dynamically updated to {Interval}s (ResourceProfile IsEfficient={IsEfficient}).",
-                profile.HardwareSamplingInterval.TotalSeconds, profile.IsEfficientModeActive);
+            return;
         }
+
+        _dispatcher.InvokeAsync(() =>
+        {
+            if (_sampleTimer != null)
+            {
+                _sampleTimer.Interval = profile.HardwareSamplingInterval;
+                Log.Information("HardwareWidget: Telemetry sampling interval dynamically updated to {Interval}s (ResourceProfile IsEfficient={IsEfficient}).",
+                    profile.HardwareSamplingInterval.TotalSeconds, profile.IsEfficientModeActive);
+            }
+        });
     }
 
     private void OnSampleTimerTick(object? sender, EventArgs e)

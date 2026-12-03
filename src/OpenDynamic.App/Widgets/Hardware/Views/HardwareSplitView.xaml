@@ -24,7 +24,7 @@
             <TextBlock Text="{Binding CpuSummaryText}"
                        FontSize="9"
                        FontWeight="Bold"
-                       Foreground="#FFFFFF"
+                       Foreground="{DynamicResource AppTextPrimaryBrush}"
                        HorizontalAlignment="Center" />
         </StackPanel>
     </Grid>

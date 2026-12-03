@@ -20,8 +20,6 @@ public sealed class BatteryWidget : IslandWidgetBase
     private readonly AppSettings _settings;
     private readonly Dispatcher _dispatcher;
 
-    private DispatcherTimer? _transientTimer;
-
     // Observable UI properties
     private int _percent = 100;
     private bool _isCharging;
@@ -128,31 +126,37 @@ public sealed class BatteryWidget : IslandWidgetBase
             }
 
             TimeSpan duration;
+            double chargerSeconds = _settings.BatteryChargerTransientDurationSeconds > 0
+                ? _settings.BatteryChargerTransientDurationSeconds
+                : 3.0;
+            double warningSeconds = _settings.BatteryWarningTransientDurationSeconds > 0
+                ? _settings.BatteryWarningTransientDurationSeconds
+                : 4.0;
 
             switch (e.AlertKind)
             {
                 case BatteryAlertKind.ChargerConnected:
                     Title = "Cargador conectado";
                     Subtitle = $"{Percent}% cargando";
-                    duration = TimeSpan.FromSeconds(_settings.BatteryChargerTransientDurationSeconds);
+                    duration = TimeSpan.FromSeconds(chargerSeconds);
                     break;
 
                 case BatteryAlertKind.ChargerDisconnected:
                     Title = "Cargador desconectado";
                     Subtitle = $"{Percent}% restante";
-                    duration = TimeSpan.FromSeconds(_settings.BatteryChargerTransientDurationSeconds);
+                    duration = TimeSpan.FromSeconds(chargerSeconds);
                     break;
 
                 case BatteryAlertKind.LowBattery:
                     Title = "Batería baja";
                     Subtitle = $"{Percent}% restante";
-                    duration = TimeSpan.FromSeconds(_settings.BatteryWarningTransientDurationSeconds);
+                    duration = TimeSpan.FromSeconds(warningSeconds);
                     break;
 
                 case BatteryAlertKind.CriticalBattery:
                     Title = "Batería muy baja";
                     Subtitle = $"Conecta el cargador ({Percent}%)";
-                    duration = TimeSpan.FromSeconds(_settings.BatteryWarningTransientDurationSeconds);
+                    duration = TimeSpan.FromSeconds(warningSeconds);
                     break;
 
                 default:
@@ -164,8 +168,7 @@ public sealed class BatteryWidget : IslandWidgetBase
 
             if (DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded || _wasExpanded)
             {
-                _transientTimer?.Stop();
-                _transientTimer = null;
+                StopTransientTimer();
                 IsTransient = false;
                 TransientDuration = null;
                 return;
@@ -187,8 +190,7 @@ public sealed class BatteryWidget : IslandWidgetBase
     {
         if (!enabled)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _wasExpanded = false;
             Deactivate();
         }
@@ -200,21 +202,27 @@ public sealed class BatteryWidget : IslandWidgetBase
     {
         base.SetDisplayState(mode, isVisible);
 
-        if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded)
+        if (mode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded && isVisible)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             IsTransient = false;
             TransientDuration = null;
             _wasExpanded = true;
+        }
+        else if (_wasExpanded && (!isVisible || mode != OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded))
+        {
+            _wasExpanded = false;
+            if (!IsTransient)
+            {
+                Deactivate();
+            }
         }
     }
 
     public override void OnExpand()
     {
         base.OnExpand();
-        _transientTimer?.Stop();
-        _transientTimer = null;
+        StopTransientTimer();
         IsTransient = false;
         TransientDuration = null;
         _wasExpanded = true;
@@ -234,16 +242,8 @@ public sealed class BatteryWidget : IslandWidgetBase
 
     private void ResetTransientTimer(TimeSpan duration)
     {
-        _transientTimer?.Stop();
-        _transientTimer = new DispatcherTimer
+        ResetTransientTimer(duration, () =>
         {
-            Interval = duration
-        };
-        _transientTimer.Tick += (s, e) =>
-        {
-            _transientTimer.Stop();
-            _transientTimer = null;
-
             if (DisplayMode == OpenDynamic.Core.Widgets.WidgetDisplayMode.Expanded || !IsTransient || _wasExpanded)
             {
                 Log.Debug("BatteryWidget: Transient lifespan expired while in Expanded mode; keeping open.");
@@ -252,8 +252,7 @@ public sealed class BatteryWidget : IslandWidgetBase
 
             Log.Debug("BatteryWidget transient lifespan expired. Deactivating.");
             Deactivate();
-        };
-        _transientTimer.Start();
+        });
     }
 
     public override UserControl? CreateCompactView() => new BatteryCompactView { DataContext = this };
@@ -266,8 +265,7 @@ public sealed class BatteryWidget : IslandWidgetBase
     {
         if (disposing)
         {
-            _transientTimer?.Stop();
-            _transientTimer = null;
+            StopTransientTimer();
             _batteryMonitor.AlertTriggered -= OnAlertTriggered;
             _batteryMonitor.StatusChanged -= OnStatusChanged;
         }
