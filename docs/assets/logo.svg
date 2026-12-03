@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="logoTitle logoDesc">
+  <title id="logoTitle">openDynamic Logo</title>
+  <desc id="logoDesc">Emblema de openDynamic inspirado en los modelos visuales del panel Upper Notch: muesca compacta, satélite split con indicadores de privacidad y panel expandido.</desc>
+
+  <defs>
+    <!-- Squircle Background -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141926" />
+      <stop offset="50%" stop-color="#0E121B" />
+      <stop offset="100%" stop-color="#07090F" />
+    </linearGradient>
+
+    <!-- Outer Rim Visible on Both Light & Dark GitHub Themes -->
+    <linearGradient id="outerRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#64748B" stop-opacity="0.75" />
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.65" />
+    </linearGradient>
+
+    <!-- Desktop Aurora Glow Behind Panels -->
+    <radialGradient id="auroraCenter" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28" />
+      <stop offset="48%" stop-color="#2563EB" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#07090F" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="auroraPurple" cx="76%" cy="72%" r="40%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#07090F" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Luminous Notch Outline (ApplyAccentBorder reference) -->
+    <linearGradient id="notchAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="55%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#818CF8" />
+    </linearGradient>
+
+    <!-- Settings / Brand Tile Gradient (#2563EB -> #38BDF8) -->
+    <linearGradient id="brandTile" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+
+    <!-- Spectrum Visualizer Gradient -->
+    <linearGradient id="specBar" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#E0F2FE" />
+    </linearGradient>
+
+    <!-- Progress Fill Gradient -->
+    <linearGradient id="progFill" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+
+    <!-- Drop Shadow -->
+    <filter id="panelShadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#000000" flood-opacity="0.72" />
+    </filter>
+
+    <!-- Soft Dot Glow -->
+    <filter id="dotGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Clip inside Squircle -->
+    <clipPath id="squircleClip">
+      <rect x="12" y="12" width="232" height="232" rx="54" />
+    </clipPath>
+  </defs>
+
+  <!-- Main Squircle Base -->
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#bgGrad)" />
+
+  <!-- Everything Clipped Cleanly to the Squircle -->
+  <g clip-path="url(#squircleClip)">
+    <!-- Ambient Screen Aurora -->
+    <rect x="12" y="12" width="232" height="232" fill="url(#auroraCenter)" />
+    <rect x="12" y="12" width="232" height="232" fill="url(#auroraPurple)" />
+
+    <!-- Top Display Bezel Zone (y=12..48) -->
+    <rect x="12" y="12" width="232" height="36" fill="#06080C" fill-opacity="0.88" />
+    <line x1="12" y1="48" x2="244" y2="48" stroke="#475569" stroke-opacity="0.55" stroke-width="1.2" />
+
+    <!-- Upper Row: Compact Notch + Satellite Notch anchored flush to bezel y=48 -->
+    <g filter="url(#panelShadow)">
+      <!-- Main Notch (Flat top at y=48, rounded bottom r=15) -->
+      <path d="M 38,48 L 158,48 L 158,79 A 15,15 0 0 1 143,94 L 53,94 A 15,15 0 0 1 38,79 Z"
+            fill="#000000" />
+      <path d="M 39,48 L 39,79 A 14,14 0 0 0 53,93 L 143,93 A 14,14 0 0 0 157,79 L 157,48"
+            fill="none" stroke="url(#notchAccent)" stroke-width="2" />
+
+      <!-- Capsule / Brand Glyph on Left -->
+      <rect x="51" y="59" width="24" height="24" rx="7" fill="url(#brandTile)" />
+      <circle cx="63" cy="71" r="4" fill="#FFFFFF" />
+
+      <!-- Track Text Skeleton -->
+      <rect x="83" y="64" width="34" height="5" rx="2.5" fill="#F8FAFC" fill-opacity="0.92" />
+      <rect x="83" y="73" width="22" height="4" rx="2" fill="#94A3B8" fill-opacity="0.72" />
+
+      <!-- 4 Bold Equalizer Bars on Right -->
+      <g fill="url(#specBar)">
+        <rect x="125" y="67" width="3.5" height="14" rx="1.75" />
+        <rect x="131.5" y="60" width="3.5" height="21" rx="1.75" />
+        <rect x="138" y="63" width="3.5" height="18" rx="1.75" />
+        <rect x="144.5" y="69" width="3.5" height="12" rx="1.75" />
+      </g>
+
+      <!-- Split Satellite Notch (10px gap: x=168..218, height=46, flat top, r=15 bottom) -->
+      <path d="M 168,48 L 218,48 L 218,79 A 15,15 0 0 1 203,94 L 183,94 A 15,15 0 0 1 168,79 Z"
+            fill="#000000" />
+      <path d="M 169,48 L 169,79 A 14,14 0 0 0 183,93 L 203,93 A 14,14 0 0 0 217,79 L 217,48"
+            fill="none" stroke="url(#notchAccent)" stroke-width="2" />
+
+      <!-- Privacy Indicator Dots (Camera Green #34C759 + Mic Amber #FF9500) -->
+      <circle cx="185.5" cy="71" r="5.2" fill="#34C759" filter="url(#dotGlow)" />
+      <circle cx="200.5" cy="71" r="5.2" fill="#FF9500" filter="url(#dotGlow)" />
+    </g>
+
+    <!-- Bottom Block: Expanded Panel Model (x=38..218, y=110..208, r=20 bottom, flat top) -->
+    <g filter="url(#panelShadow)">
+      <path d="M 38,110 L 218,110 L 218,188 A 20,20 0 0 1 198,208 L 58,208 A 20,20 0 0 1 38,188 Z"
+            fill="#020306" fill-opacity="0.96" />
+      <!-- Subtle top edge + bright left/bottom/right accent rim -->
+      <line x1="39" y1="110" x2="217" y2="110" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.4" />
+      <path d="M 39,110 L 39,188 A 19,19 0 0 0 58,207 L 198,207 A 19,19 0 0 0 217,188 L 217,110"
+            fill="none" stroke="url(#notchAccent)" stroke-width="2" />
+
+      <!-- Expanded Album Art + Audio Note (Material Music Note from MediaCompactView) -->
+      <rect x="54" y="124" width="34" height="34" rx="9" fill="url(#brandTile)" />
+      <g transform="translate(60.5, 130) scale(0.9)">
+        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"
+              fill="#FFFFFF" />
+      </g>
+
+      <!-- Bold 9-Bar Spectrum Wave beside Artwork -->
+      <g fill="url(#specBar)">
+        <rect x="100" y="143" width="5" height="12" rx="2.5" opacity="0.72" />
+        <rect x="111" y="136" width="5" height="19" rx="2.5" opacity="0.86" />
+        <rect x="122" y="128" width="5" height="27" rx="2.5" />
+        <rect x="133" y="133" width="5" height="22" rx="2.5" />
+        <rect x="144" y="125" width="5" height="30" rx="2.5" />
+        <rect x="155" y="131" width="5" height="24" rx="2.5" />
+        <rect x="166" y="138" width="5" height="17" rx="2.5" opacity="0.9" />
+        <rect x="177" y="134" width="5" height="21" rx="2.5" opacity="0.86" />
+        <rect x="188" y="141" width="5" height="14" rx="2.5" opacity="0.72" />
+      </g>
+
+      <!-- Progress Seek Track -->
+      <rect x="54" y="170" width="148" height="5" rx="2.5" fill="#FFFFFF" fill-opacity="0.16" />
+      <rect x="54" y="170" width="94" height="5" rx="2.5" fill="url(#progFill)" />
+      <circle cx="148" cy="172.5" r="4" fill="#FFFFFF" />
+
+      <!-- Transport Controls Row -->
+      <path d="M98 184v9h2.2v-9H98zm2.8 4.5 7.2 4.5v-9l-7.2 4.5z" fill="#CBD5E1" />
+      <circle cx="128" cy="188.5" r="9.5" fill="url(#brandTile)" />
+      <path d="M125.4 184.2v8.6l7.2-4.3z" fill="#FFFFFF" />
+      <path d="M148 184l7.2 4.5-7.2 4.5v-9zm8.2 0v9h2.2v-9h-2.2z" fill="#CBD5E1" />
+    </g>
+  </g>
+
+  <!-- Crisp Outer Squircle Rim & Inner Top Specular Highlight -->
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="none" stroke="url(#outerRim)" stroke-width="2.2" />
+  <rect x="14" y="14" width="228" height="228" rx="52" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+</svg>

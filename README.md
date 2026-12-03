@@ -1,154 +1,144 @@
+<div align="center">
+
+<img src="./docs/assets/logo.svg" alt="openDynamic Logo" width="136" height="136" />
+
 # openDynamic
+
+**Dynamic Island / Upper Notch nativo, reactivo y ultraligero para Windows 10 y 11**
 
 [![CI](https://github.com/DAHL13/openDynamic/actions/workflows/ci.yml/badge.svg)](https://github.com/DAHL13/openDynamic/actions/workflows/ci.yml)
 [![Release](https://github.com/DAHL13/openDynamic/actions/workflows/release.yml/badge.svg)](https://github.com/DAHL13/openDynamic/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/Version-v2.0.1-blue.svg)](./docs/release-notes-2.0.1.md)
+[![Version](https://img.shields.io/badge/Versi%C3%B3n-v2.0.1-2563EB)](./docs/release-notes-2.0.1.md)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download)
-[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://www.microsoft.com/windows)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-win--x64-lightgrey)]()
-[![Private Memory](https://img.shields.io/badge/Private%20RAM-~42%20MB%20(%3C80%20MB)-brightgreen)]()
-[![CPU](https://img.shields.io/badge/CPU%20Idle-0.00%25-brightgreen)]()
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D6?logo=windows)](https://www.microsoft.com/windows)
+[![License: MIT](https://img.shields.io/badge/Licencia-MIT-10B981)](./LICENSE)
+[![CPU Idle](https://img.shields.io/badge/CPU%20en%20Reposo-0.00%25-22C55E)](#rendimiento-y-privacidad)
+[![Tests](https://img.shields.io/badge/Pruebas-657%2F657%20en%20verde-22C55E)](#compilaci%C3%B3n-y-desarrollo)
 
-> **Dynamic Island / Upper Notch para Windows (WPF, .NET 10 — v2.0.1)**  
-> Una muesca rectangular superior interactiva y contextual (música con color dinámico y espectro FFT, volumen, batería, ahorro de energía, red, periféricos USB/Bluetooth, portapapeles opt-in, privacidad de cámara/micrófono, capturas de pantalla, hardware, hasta 5 temporizadores, cronómetro y reloj ambiental) anclada al marco superior de la pantalla, con animaciones de física de resortes elásticos y consumo ultra bajo de recursos (**0.00% CPU en reposo**).
+<br />
 
-Repositorio oficial: [https://github.com/DAHL13/openDynamic](https://github.com/DAHL13/openDynamic)
+[Modelos del Panel](#modelos-del-panel-upper-notch-ui) •
+[Características](#caracter%C3%ADsticas-principales) •
+[Instalación](#instalaci%C3%B3n) •
+[Atajos e Interacción](#atajos-de-teclado-e-interacci%C3%B3n) •
+[Rendimiento y Privacidad](#rendimiento-y-privacidad) •
+[Documentación](#arquitectura-y-documentaci%C3%B3n)
 
----
-
-## Rediseño Visual: Upper Notch UI
-
-openDynamic adopta una estética de **muesca rectangular superior (Notch)** pegada directamente al marco superior de la pantalla (`OffsetY = 0.0 DIP`), con esquinas superiores ortogonales a 0 DIP y esquinas inferiores suavemente curvadas (14–16 DIP):
-
-```
-┌────────────────────────────────────────────────────────────────────────┐  ◄── Bisel Superior de la Pantalla
-│                        ┌────────────────────┐                          │
-│                        │  🎵 Bohemian Rhap  │                          │  ◄── Modo Compacto (200x36 DIP)
-│                        └─┬────────────────┬─┘                          │      Esquinas inferiores: 14 DIP
-│                          └────────────────┘                            │
-└────────────────────────────────────────────────────────────────────────┘
-
-┌────────────────────────────────────────────────────────────────────────┐  ◄── Bisel Superior
-│                   ┌──────────────────────┐  ┌──────┐                   │
-│                   │  ⏱️ 24:59 (Pomodoro)  │  │  🎵  │                   │  ◄── Modo Split Multitasking (280 DIP)
-│                   └─┬──────────────────┬─┘  └─┬──┬─┘                   │      Intercambio interactivo al clic
-└─────────────────────┴──────────────────┴──────┴──┴─────────────────────┘
-
-┌────────────────────────────────────────────────────────────────────────┐  ◄── Bisel Superior
-│                   ┌────────────────────────────────┐                   │
-│                   │ 🎵 Queen - A Night at the Opera │                   │
-│                   │ ━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━ │                   │  ◄── Modo Expandido (400x160 DIP)
-│                   │      ⏮️      ⏸️      ⏭️         │                   │      Esquinas inferiores: 16 DIP
-│                   └─┬────────────────────────────┬─┘                   │
-└─────────────────────┴────────────────────────────┴─────────────────────┘
-```
-
-> 📷 *Capturas de interfaz y demostraciones visuales disponibles en [`docs/img/`](./docs/).*
+</div>
 
 ---
 
-## Estado del Proyecto (Lanzamiento Mayor v2.0.0)
+**openDynamic** transforma el borde superior de tu monitor en una muesca interactiva y contextual (**Upper Notch UI**) construida nativamente en **WPF y .NET 10**. Centraliza reproducción multimedia con espectro FFT real, control de volumen, batería, ahorro de energía, indicadores de cámara y micrófono, vista previa de capturas de pantalla, portapapeles seguro en RAM, temporizadores, cronómetro, hardware y reloj ambiental — todo impulsado por física de resortes a **60–144 FPS** y diseñado bajo arquitectura orientada a eventos con **0.00% de CPU en reposo**.
 
-| Fase | Descripción | Estado |
-|---|---|:---:|
-| **Fase 0** | **Andamiaje del proyecto, CI, DI, Logging y Pruebas iniciales** | **Completada** |
-| **Fase 1** | **Ventana de la isla, posicionamiento y renderizado básico (M1)** | **Completada** |
-| **Fase 2** | **Motor de física de animación de resorte (*Spring physics*) y máquina de estados (M2)** | **Completada** |
-| **Fase 3** | **Arquitectura de widgets, resolución de prioridades y Orchestrator (M4 Base)** | **Completada** |
-| **Fase 4** | **Widget multimedia GSMTC (Windows.Media.Control, 0% CPU, Freeze thumbnails, 10s Grace)** | **Completada** |
-| **Fase 5** | **Volumen (NAudio.Wasapi/CoreAudio), batería sin polling (WM_POWERBROADCAST) y pantalla completa (M3)** | **Completada** |
-| **Fase 6** | **Hardware (GetSystemTimes/GlobalMemoryStatusEx), Temporizador/Pomodoro y Modo Split con intercambio (M4)** | **Completada** |
-| **Fase 7** | **Bandeja del sistema (H.NotifyIcon), Ajustes (MVVM), Atajos Win32 e Inicio automático (M5)** | **Completada** |
-| **Fase 8** | **Optimización, robustez, eventos del sistema y pruebas de rendimiento (Previo a M6)** | **Completada** |
-| **Notch UI** | **Rediseño geométrico a muesca rectangular superior con esquinas asimétricas (ADR-017)** | **Completada** |
-| **Fase 9** | **Empaquetado Inno Setup, decisión de runtime (ADR-016), CI/CD y documentación técnica (v1.0.0)** | **Completada** |
-| **Fase 10** | **Accesibilidad integral, perfiles de movimiento, alto contraste y UI Automation** | **Completada** |
-| **Fase 11** | **Red (Wi-Fi/Ethernet) y dispositivos periféricos USB/Bluetooth reactivos** | **Completada** |
-| **Fase 12** | **Cronómetro de precisión y múltiples temporizadores con preajustes y cola de alertas** | **Completada** |
-| **Fase 13** | **Color de carátula dinámico y gestos táctiles/ratón en el widget multimedia** | **Completada** |
-| **Fase 14** | **Portapapeles reciente y seguro en memoria RAM (Opt-in, privacidad, 0% leak)** | **Completada** |
-| **Fase 15** | **Indicador de micrófono y cámara en uso (ConsentStore pasivo, cero polling, notch UI)** | **Completada** |
-| **Fase 16** | **Visualizador de audio real (espectro FFT propia, WASAPI loopback, 0 heap alloc, <2% CPU)** | **Completada** |
-| **Fase 19** | **Reloj ambiental en reposo (OnHover 120x4 DIP, 0% CPU idle, WM_TIMECHANGE, alineación al minuto)** | **Completada** |
-| **Fase 20** | **Ahorro de energía reactivo (WNF + Win32, ResourceProfile en Core, 0% polling)** | **Completada** |
-| **Fase 21** | **Vista previa de capturas de pantalla (FileSystemWatcher reactivo, Drag & Drop Copy, 0% bloqueo)** | **Completada** |
-| **Auditoría v2.0.0** | **Auditoría integral de fin a fin (30 hallazgos resueltos, 0 timers en reposo, 619 pruebas, ADR-031)** | **Completada** |
-| **Parche v2.0.1** | **Consolidación de auditoría (`AUDITORIA.md`), eliminación de GC agresivo (ADR-032), acciones por SHA y robustez async (`657` pruebas)** | **Completado** |
+- **Estética Upper Notch nativa:** Anclada al bisel superior (`OffsetY = 0.0 DIP`) con soporte `PerMonitorV2` DPI, esquinas superiores ortogonales (`0 DIP`) e inferiores suavemente curvadas (`14–16 DIP`).
+- **Cero impacto en reposo:** Sin bucles de sondeo (*polling*), sin temporizadores activos cuando está oculta y desuscripción automática del bucle de renderizado WPF al asentarse las animaciones.
+- **Privacidad por diseño:** Cero telemetría, cero conexiones salientes, cero privilegios de administrador (`asInvoker`) y cero hooks globales invasivos.
 
 ---
 
-## Vista Previa de Capturas de Pantalla
+## Modelos del Panel: Upper Notch UI
 
-openDynamic detecta de forma instantánea las nuevas capturas de pantalla guardadas en el sistema mediante vigilancia reactiva por eventos de sistema de archivos (`FileSystemWatcher`), con cero sondeo periódico (0% CPU en reposo):
+La interfaz de openDynamic evoluciona mediante una máquina de estados finita (`IslandStateMachine`) y resortes elásticos continuos entre cuatro configuraciones geométricas principales:
 
-- **Vigilancia Reactiva de Carpeta KnownFolder (`ScreenshotWatcherService`):**
-  - Resuelve dinámicamente la carpeta oficial del sistema (`FOLDERID_Screenshots` vía `SHGetKnownFolderPath`) y admite una carpeta adicional opcional configurada por el usuario.
-  - Cuando el widget se desactiva en Ajustes o el directorio no existe, el `FileSystemWatcher` se detiene y destruye (`Dispose()`) por completo.
-  - Nota sobre atajos de Windows: `Win + PrtScn` guarda directamente en disco y dispara la vista previa al instante; `Win + Shift + S` copia por defecto al portapapeles (cubierto por la Fase 14) y solo genera archivo si la Herramienta Recortes está configurada para guardar capturas automáticamente.
-- **Cero Bloqueo de Archivo y Estabilidad de Escritura (`FileStabilityPolicy`):**
-  - Espera de forma asíncrona a que el archivo termine de escribirse en disco (tamaño estable durante 300 ms y apertura compartida disponible) sin bloquear el hilo de interfaz.
-  - Decodifica la miniatura (`DecodePixelWidth = 320`, `BitmapCacheOption.OnLoad`, `Freeze()`) desde un flujo en memoria y cierra el archivo inmediatamente para que el usuario pueda moverlo, renombrarlo o borrarlo desde el Explorador en cualquier momento. Al cerrarse el aviso, la referencia a la miniatura se libera de RAM.
-- **Acciones Rápidas, Drag & Drop Seguro y Papelera:**
-  - **Arrastrar y Soltar (`DataFormats.FileDrop`):** Permite arrastrar la miniatura hacia cualquier aplicación (navegador, correo, chat, editor) utilizando estrictamente `DragDropEffects.Copy` (nunca `Move`) para evitar pérdida accidental del archivo original.
-  - **Acciones en Modo Expandido:** Copiar imagen al portapapeles (con supresión de eco hacia el historial de portapapeles de la Fase 14), copiar ruta, abrir archivo, mostrar en carpeta (`explorer.exe /select`) y enviar a la Papelera de reciclaje mediante `SHFileOperationW` (`FOF_ALLOWUNDO`) con **doble confirmación** visual.
-  - **Privacidad (Regla de Oro 10):** El historial reciente (máximo 5 elementos) vive únicamente en RAM y los registros de diagnóstico (`Serilog`) jamás incluyen rutas, nombres de archivo, nombres de usuario ni contenido de imagen.
+<div align="center">
+  <img src="./docs/assets/panel-models.svg" alt="Modelos Visuales del Panel Upper Notch de openDynamic: Sensor en Reposo, Compacto, Split Multitasking y Expandido" width="100%" />
+</div>
 
----
+| Estado del Panel | Dimensiones (`DIP`) | Radio Inferior | Comportamiento Principal |
+|---|---|:---:|---|
+| **Reposo (`Hidden`)** | `80 × 4` *(sensor `120 × 4`)* | `2 DIP` | Opacidad `0.01`; invisible al escritorio, conserva detección de hover para el Reloj Ambiental y rueda para volumen. |
+| **Compacto (`Compact`)** | `200 × 36` | `14 DIP` | Muestra la actividad de mayor prioridad con carátula/icono, texto conciso y espectro FFT de 12 bandas o insignia de estado. |
+| **Split (`Split`)** | `280 × 36` *(234 + 10 + 36)* | `14 DIP` | Presenta dos actividades simultáneas; clic en la burbuja satélite para intercambiar prioridades. Aloja puntos de privacidad (`52–62 DIP`). |
+| **Expandido (`Expanded`)** | `400 × 185` *(adaptable)* | `16 DIP` | Despliega controles interactivos completos (reproductor y espectro de 24 bandas, capturas, tarjetas CPU/RAM, temporizadores) sin robar foco de teclado. |
 
-## Ahorro de Energía y Perfil de Recursos Inteligente
-
-openDynamic monitorea el estado de **Ahorro de Batería de Windows** de forma estrictamente reactiva mediante la API nativa de WinRT (`Windows.System.Power.PowerManager.EnergySaverStatusChanged`), con cero bucles de sondeo (0% CPU adicional en reposo):
-
-- **Aviso Discreto en la Muesca (`EnergySaverWidget`):**
-  - Notificación transitoria de 3 segundos en modo compacto con acentos color esmeralda cuando Windows activa o desactiva el ahorro de energía.
-  - Supresión automática en el arranque del sistema y ventana de gracia de 10 segundos tras reanudar de suspensión o hibernación, evitando falsos avisos por lecturas transitorias de ACPI.
-  - Cooldown de 5 segundos para prevenir saturación de avisos ante cambios rápidos.
-- **Perfil de Recursos Adaptativo (`ResourceProfile`):**
-  - **Física de Resortes:** Conmuta automáticamente los resortes elásticos a amortiguamiento directo (`Reduced`) si el modo de movimiento está en `Auto`, reduciendo cuadros innecesarios. Respeta de forma prioritaria la configuración explícita del usuario (`Full`).
-  - **Espectro de Audio:** Suspende la captura de audio en bucle loopback y el procesamiento FFT pesado conmutando el visualizador a modo `Simulated`, liberando ciclos de CPU.
-  - **Telemetría de Hardware:** Espacia automáticamente el intervalo de muestreo de CPU, GPU y RAM de 2.0 s a 5.0 s (o el valor personalizado por el usuario).
-- **Compatibilidad Total:** Detecta entornos de escritorio sin batería (`NotSupported`) de forma silenciosa sin arrojar excepciones ni degradar el funcionamiento de la aplicación.
+> **Perfiles de movimiento (`MotionMode`):** Soporta modo `Auto` (sincronizado con la configuración de accesibilidad de Windows vía `WM_SETTINGCHANGE`), `Reduced` (amortiguamiento crítico $\zeta = 1.0$, 0% sobreimpulso y transiciones $\le 150\text{ ms}$ conforme a **WCAG 2.1**) y `Full` (resortes subamortiguados con rebote natural ~4%).
 
 ---
 
-## Accesibilidad y Preferencias de Movimiento
+## Características Principales
 
-openDynamic está diseñado desde sus cimientos cumpliendo con las directrices de accesibilidad **WCAG 2.1** (Criterios 2.2.2 y 2.3.3) y las guías de diseño de Windows 11:
+openDynamic integra **13 widgets reactivos** ordenados por un resolvedor determinista de prioridades (`PriorityResolver`):
 
-- **Perfiles de Movimiento Adaptativos (`MotionMode`):**
-  - **Automático (`Auto` - Por defecto):** Sigue la preferencia de accesibilidad de Windows (*Configuración > Accesibilidad > Efectos visuales > Efectos de animación*). Detectado 100% de forma reactiva mediante `WM_SETTINGCHANGE` (sin polling, 0% CPU).
-  - **Reducidas (`Reduced`):** Diseñado para usuarios con sensibilidad al movimiento o trastornos vestibulares. Amortiguamiento crítico ($\zeta = 1.0$) sin sobreimpulso (overshoot 0.0%), sin rebotes elásticos, cross-fades directos de 120 ms ($\le 150\text{ ms}$) y supresión automática de animaciones decorativas (como las barras oscilantes del ecualizador).
-  - **Completas (`Full`):** Física elástica de resortes subamortiguados con rebote suave natural de ~4%.
-- **Soporte de Alto Contraste del Sistema:** Detección instantánea de `SystemParameters.HighContrast`. Aplica dinámicamente pinceles de alto contraste (`SystemColors.*Key`), fuerza un borde sólido visible de 1 DIP alrededor de la muesca y fondo negro opaco para garantizar legibilidad infinita sobre cualquier ventana o fondo de pantalla.
-- **Lectores de Pantalla y UI Automation:** Soporte nativo para el Narrador de Windows mediante propiedades estructuradas (`AutomationProperties.Name`, `AutomationProperties.HelpText`) y notificaciones dinámicas (`AutomationProperties.LiveSetting="Polite"`) en la cápsula y todos los widgets interactivos.
-- **Interacción sin Robo de Foco:** La ventana utiliza `WS_EX_NOACTIVATE` y `WM_MOUSEACTIVATE`, permitiendo interactuar con los widgets sin quitar el foco del teclado de la aplicación activa.
+### Ecosistema de Widgets
+
+| Categoría | Widget | Prioridad | Capacidades Clave |
+|---|---|:---:|---|
+| **Multimedia** | **Reproductor GSMTC & Espectro** | `30` | Integración `Windows.Media.Control`, carátula congelada en memoria, extrapolación de línea de tiempo, color de acento dinámico en el borde, gestos horizontales y analizador **FFT Cooley-Tukey Radix-2** propio (12/24 bandas, 0 asignaciones por cuadro). |
+| **Audio** | **Control de Volumen** | `80` | Control instantáneo mediante `NAudio.Wasapi` (`AudioEndpointVolume`), barra de progreso limpia, indicador de silencio y ajuste directo con la rueda del ratón sobre la muesca. |
+| **Energía** | **Batería y Cargador** | `90` | Eventos nativos `WM_POWERBROADCAST` (0% polling), alertas de conexión/desconexión y umbrales configurables de batería baja (`20%`) y crítica (`10%`). |
+| **Energía** | **Ahorro de Energía Adaptativo** | `88` | Detección reactiva WNF/WinRT (`PowerManager.EnergySaverStatusChanged`), supresión en arranque/reanudación (`10 s`) y activación automática de `ResourceProfile` eficiente. |
+| **Privacidad** | **Sensores de Cámara y Micrófono** | `85` | Vigilancia pasiva del `ConsentStore` (`RegNotifyChangeKeyValue`), alertas transitorias y puntos persistentes en la cápsula satélite (cámara `#34C759` / micrófono `#FF9500`) con lista de exclusiones. |
+| **Productividad** | **Vista Previa de Capturas** | `75` | `FileSystemWatcher` sobre `FOLDERID_Screenshots` + carpeta opcional, espera asíncrona de estabilidad (`300 ms`), decodificación sin bloqueo de archivo, historial en RAM (hasta 5), `Drag & Drop` seguro (`Copy`), copiar, revelar en Explorador y Papelera con doble confirmación. |
+| **Productividad** | **Portapapeles Reciente (Opt-in)** | `55` | Desactivado por defecto. Captura vía `WM_CLIPBOARDUPDATE` exclusivamente en RAM, excluye gestores de contraseñas (`ClipboardExclusionFormat`) y se purga al bloquear o suspender sesión. |
+| **Tiempo** | **Temporizadores y Pomodoro** | `50` / `100` | Hasta **5 temporizadores** simultáneos con preajustes configurables, ciclos Pomodoro, cola de alarmas prioritarias (`100`) y persistencia atómica. |
+| **Tiempo** | **Cronómetro de Precisión** | `45` | Medición continua con registro de vueltas (*laps*) en vistas compacta, split y expandida. |
+| **Tiempo** | **Reloj Ambiental en Reposo** | `5` | Activación `OnHover` sobre la franja superior (`120 × 4 DIP`), primer tick alineado al segundo `:00.000`, sincronización `WM_TIMECHANGE`, formato 12h/24h, segundos y semana ISO 8601. |
+| **Sistema** | **Conectividad de Red** | `65` | Notificaciones reactivas ante cambios en Wi-Fi y Ethernet con antirrebote y supresión tras suspensión. |
+| **Sistema** | **Periféricos USB y Bluetooth** | `60` | Detección de conexión/desconexión con clasificación por tipo (audio, teclado, mouse, almacenamiento), nivel de batería Bluetooth cuando aplica y coalescencia de eventos. |
+| **Sistema** | **Monitor de Hardware (Opt-in)** | `10` | Tarjetas de telemetría para CPU, RAM y GPU (`GetSystemTimes`, `GlobalMemoryStatusEx` y muestreo PDH asíncrono fuera del hilo de UI). |
+
+<details>
+<summary><strong>Profundización técnica: Visualizador FFT, Capturas sin bloqueo, Ahorro de energía y Accesibilidad</strong></summary>
+
+1. **Analizador de Espectro FFT de Cero Asignaciones (`AudioSpectrumService` & `SpectrumAnalyzer`):**
+   - Modos configurables: `Disabled`, `Simulated` (ondas procedurales ~30 FPS) y `Real` (`WasapiLoopbackCapture`).
+   - Implementación pura en `OpenDynamic.Core` de FFT **Cooley-Tukey Radix-2** iterativa con ventana de Hann y solapamiento del 50%, usando búferes preasignados (`0 B` de presión sobre el GC por cuadro) y suavizado asimétrico (*attack* 0.65 / *decay* 0.85).
+   - Política estricta (`VisualizerActivationPolicy`): solo captura cuando hay reproducción activa (`IsMediaPlaying`), el widget es visible, el panel no está oculto y no hay pantalla completa exclusiva; ante errores COM WASAPI degrada limpiamente a `Simulated` y se reconecta al cambiar el dispositivo predeterminado (`IMMNotificationClient`).
+
+2. **Capturas de Pantalla sin Bloqueo (`ScreenshotWatcherService` & `FileStabilityPolicy`):**
+   - Resuelve `FOLDERID_Screenshots` mediante `SHGetKnownFolderPath`, valida rutas canónicas y rechaza *reparse points* fuera de las carpetas autorizadas (`ScreenshotFileFilter`).
+   - Verifica estabilidad de escritura (`300 ms` sin cambio de tamaño + apertura compartida) antes de decodificar la miniatura en memoria (`DecodePixelWidth = 320`, `BitmapCacheOption.OnLoad`, `Freeze()`), liberando de inmediato el descriptor en disco.
+   - Nota de Windows: `Win + PrtScn` guarda directamente en disco; `Win + Shift + S` copia al portapapeles (cubierto por `ClipboardWidget`) salvo que la Herramienta Recortes esté configurada para autoguardado en disco.
+
+3. **Perfil Adaptativo de Recursos (`ResourceProfilePolicy`):**
+   - Cuando Windows activa el ahorro de batería, conmuta resortes a amortiguamiento directo (respetando `MotionMode.Full` si el usuario lo fijó), pasa el visualizador a `Simulated` y espacia el muestreo de hardware de `2.0 s` a `5.0 s`. Maneja PCs de escritorio sin batería (`NotSupported`) de forma silenciosa.
+
+4. **Accesibilidad Integral (WCAG 2.1 + Windows 11):**
+   - Detección nativa de `SystemParameters.HighContrast` (tema claro y oscuro) aplicando pinceles `SystemColors.*Key`, borde sólido de `1 DIP` y fondo opaco.
+   - Soporte completo para el Narrador de Windows (`AutomationProperties.Name`, `HelpText` y `LiveSetting="Polite"`).
+   - Interacción sin robo de foco mediante `WS_EX_NOACTIVATE` y `WM_MOUSEACTIVATE`, más *click-through* dinámico por píxel sobre zonas transparentes.
+
+</details>
 
 ---
 
-## Requisitos del Sistema
+## Instalación
 
-- **Sistema Operativo:** Windows 10 (versión 2004 / compilación 19041 o superior) o Windows 11.
-- **Arquitectura:** x64 (64 bits).
-- **Runtime:** [Microsoft .NET 10 Desktop Runtime (x64)](https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe) instalado en el sistema.
-- **Para Compilar desde el Código Fuente:** [.NET 10 SDK](https://dotnet.microsoft.com/download).
+### Requisitos del Sistema
 
----
+| Componente | Requisito Mínimo |
+|---|---|
+| **Sistema Operativo** | Windows 10 (versión 2004 / compilación `19041` o superior) o Windows 11 |
+| **Arquitectura** | `x64` (64 bits) |
+| **Runtime (Usuario Final)** | [Microsoft .NET 10 Desktop Runtime (x64)](https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe) |
+| **SDK (Desarrolladores)** | [.NET 10 SDK](https://dotnet.microsoft.com/download) |
 
-## Guía de Instalación
+### Opción 1 · Instalador Oficial de Windows (Recomendado)
 
-### Opción 1: Instalador Oficial de Windows (Recomendado)
-1. Descarga el instalador oficial `openDynamic-setup.exe` desde [Releases](https://github.com/DAHL13/openDynamic/releases).
-2. Ejecuta el archivo.
-   - **Cero permisos de Administrador (UAC lowest):** Se instala de forma segura y aislada en `%LocalAppData%\Programs\openDynamic`.
-   - Si no cuentas con .NET 10 Desktop Runtime, el instalador lo detecta automáticamente y te ofrece descargarlo en un clic.
-   - Puedes activar accesos directos e inicio automático con Windows.
-3. Al desinstalar, el desinstalador purga las claves de registro de autostart y te consulta si deseas conservar o eliminar tu archivo de configuración (`%AppData%\openDynamic\settings.json`).
+1. Descarga `openDynamic-setup.exe` desde la sección de [Releases](https://github.com/DAHL13/openDynamic/releases).
+2. Ejecuta el instalador:
+   - **Sin permisos de Administrador (`UAC lowest`):** Se instala de forma aislada en `%LocalAppData%\Programs\openDynamic`.
+   - Detecta automáticamente si falta **.NET 10 Desktop Runtime** y ofrece su descarga directa.
+   - Permite configurar inicio automático con Windows (`HKCU\...\Run`) y accesos directos.
+3. Al desinstalar, limpia el registro de autostart y consulta si deseas conservar o eliminar tus preferencias en `%AppData%\openDynamic\settings.json`.
 
-### Opción 2: Paquete Portátil (.ZIP)
+### Opción 2 · Paquete Portátil (`.ZIP`)
+
 1. Descarga `openDynamic-portable-win-x64.zip` desde [Releases](https://github.com/DAHL13/openDynamic/releases).
-2. Descomprime el archivo en la carpeta que desees.
-3. Ejecuta `OpenDynamic.App.exe`. No requiere instalación previa.
+2. Descomprime el contenido en la carpeta de tu preferencia.
+3. Ejecuta `OpenDynamic.App.exe` directamente (sin instalación previa).
+
+<details>
+<summary><strong>Verificación de integridad criptográfica (SHA-256) y aviso de Windows SmartScreen</strong></summary>
+
+- **Verificar hashes SHA-256:** Compara los binarios descargados contra el archivo oficial [`SHA256SUMS.txt`](./SHA256SUMS.txt) incluido en cada lanzamiento:
+  ```powershell
+  Get-FileHash -Path openDynamic-setup.exe -Algorithm SHA256
+  Get-FileHash -Path openDynamic-portable-win-x64.zip -Algorithm SHA256
+  ```
+- **Windows SmartScreen:** Al ser un proyecto independiente de código abierto sin certificado comercial de firma EV, Windows Defender SmartScreen puede mostrar una advertencia preventiva la primera vez que ejecutes el binario. Tras verificar que el hash SHA-256 coincide con el publicado en el release oficial, puedes pulsar **Más información → Ejecutar de todas formas**.
+
+</details>
 
 ---
 
@@ -156,141 +146,100 @@ openDynamic está diseñado desde sus cimientos cumpliendo con las directrices d
 
 | Acción | Control / Atajo | Descripción |
 |---|---|---|
-| **Mostrar / Ocultar Notch** | `Win + Ctrl + I` | Atajo global configurable mediante la API nativa `RegisterHotKey` (sin hooks globales). |
-| **Control Rápido de Volumen** | **Rueda del ratón** sobre el Notch | Gira la rueda hacia arriba/abajo sobre la muesca para ajustar el volumen maestro. |
-| **Pista Anterior / Siguiente (Rueda)** | **Rueda inclinable / Touchpad horizontal** (`WM_MOUSEHWHEEL`) | Desplazamiento horizontal sobre la cápsula de música con cooldown de 400ms para evitar doble salto. |
-| **Pista Anterior / Siguiente (Arrastre)** | **Arrastre horizontal** sobre cabecera en modo expandido | Desliza con el ratón o táctil a izquierda/derecha con amortiguación y retorno de resorte visual. |
-| **Expandir Actividad** | **Clic izquierdo** o **Hover** (>250ms) | Despliega los controles completos e información extendida (400x160 DIP). |
-| **Colapsar Actividad** | **Clic fuera** o **Hover leave** (>350ms) | Regresa fluidamente al tamaño compacto o split mediante animación de resortes. |
-| **Intercambiar en Modo Split** | **Clic en la burbuja satélite** | Intercambia inmediatamente la actividad principal y la secundaria. |
-| **Menú de la Bandeja** | **Clic derecho en icono del Tray** | Acceso a Ajustes, monitor de hardware, reinicio de posición y salida limpia. |
+| **Mostrar / Ocultar Notch** | `Win + Ctrl + I` | Atajo global configurable registrado nativamente con Win32 `RegisterHotKey`. |
+| **Control Rápido de Volumen** | **Rueda del ratón** sobre el Notch | Sube o baja el volumen maestro directamente al girar la rueda sobre la muesca. |
+| **Pista Anterior / Siguiente (Rueda)** | **Rueda inclinable / Touchpad horizontal** (`WM_MOUSEHWHEEL`) | Cambio de pista sobre la cápsula multimedia con *cooldown* de `400 ms` para evitar saltos dobles. |
+| **Pista Anterior / Siguiente (Gesto)** | **Arrastre horizontal** en cabecera expandida | Deslizamiento suave con amortiguación y retorno elástico visual. |
+| **Expandir Actividad** | **Clic izquierdo** o **Hover** (`> 250 ms`) | Despliega la tarjeta interactiva completa sin quitar el foco de la ventana activa. |
+| **Colapsar Actividad** | **Clic fuera** o **Hover leave** (`> 350 ms`) | Regresa fluidamente a estado `Compact` o `Split` mediante resortes. |
+| **Intercambiar en Modo Split** | **Clic en la burbuja satélite** | Alterna al instante la actividad principal y la secundaria. |
+| **Menú y Ajustes en Vivo** | **Clic derecho en el icono del Tray** | Abre la ventana de Ajustes (MVVM), alterna monitor de hardware/portapapeles, reinicia posición o cierra limpiamente. |
 
 ---
 
-## Rendimiento y Mediciones Reales (Release v2.0.1)
+## Rendimiento y Privacidad
 
-En estricto cumplimiento de la **Regla de Oro 1** (0% CPU en reposo y consumo mínimo de memoria), se auditaron y registraron las siguientes métricas reales sobre el binario compilado en `Release` (Windows 11 Pro 24H2, Ryzen 7 5700G, .NET 10) tras la eliminación de la recolección forzada de memoria (ADR-032):
+### Mediciones Reales Auditadas (`Release v2.0.1`)
 
-| Parámetro / Métrica | Meta Técnica | Medición Real Obtenida | Estado |
+Medidas obtenidas sobre el binario compilado en `Release` (`win-x64`, .NET 10, Windows 11, Ryzen 7 5700G — ver [`scripts/resultados-rendimiento-v2-v2.0.1.json`](./scripts/resultados-rendimiento-v2-v2.0.1.json)) tras retirar la recolección forzada de memoria en el hilo UI (**ADR-032**):
+
+| Métrica | Presupuesto Técnico | Medición Real (`v2.0.1`) | Estado |
 |---|---|---|:---:|
-| **Memoria Privada Comprometida (`PrivateMemorySize64`)** | < 80 MB | **~45.3 MB** (Working Set compartido D3D/WPF: ~122–127 MB; gestión natural de .NET 10 sin forzar GC) | ✔ **Superada ampliamente** |
-| **Consumo de CPU en Reposo (5 min, estado `Hidden`)** | < 0.5% (ideal 0.0%) | **0.00%** (0 timers activos en reposo) | ✔ **Cumplida estrictamente** |
-| **Consumo de CPU durante Animación de Resorte** | < 5.0% | **< 1.0%** (pico transitorio) | ✔ **Fluido a 60-144 FPS sin tirones** |
-| **Visualizador de Espectro FFT (Carga de CPU activa)** | < 2.0% | **~0.09% - 1.0%** (búferes fijos preasignados) | ✔ **Presupuesto cumplido** |
-| **Visualizador de Espectro en Pausa / Reposo** | 0.0% CPU | **0.00%** (captura y bucle de render desuscritos) | ✔ **0% en reposo absoluto** |
-| **Asignaciones de Memoria en Cuadro de Audio** | 0 B / frame | **0 B** (búferes fijos preasignados y MemoryMarshal) | ✔ **Cero presión de GC** |
-| **Suscripción al Bucle de Composición WPF** | Desuscrito en reposo | **0 suscripciones** a `CompositionTarget.Rendering` al asentarse | ✔ **Cero bucles ocultos** |
-| **Compilación Estricta y Suite de Pruebas** | 0 advertencias, 100% tests | **0 advertencias, 657/657 pruebas en verde** | ✔ **Código auditado** |
+| **CPU en Reposo (5 min, estado `Hidden`)** | `< 0.5%` *(ideal `0.0%`)* | **`0.00%`** *(0 temporizadores activos)* | ✔ Cumplido |
+| **Memoria Privada en Reposo / Arranque** | `< 80 MB` | **`37.05–37.77 MB`** reposo · **`~45.3 MB`** activo *(WS compartido D3D/WPF ~112–127 MB)* | ✔ Superado |
+| **CPU durante Animación de Resorte** | `< 5.0%` | **`< 1.0%`** pico transitorio *(60–144 FPS sin microtirones)* | ✔ Cumplido |
+| **Espectro FFT Real (CPU / GC)** | `< 2.0%` CPU · `0 B` alloc | **`~0.004% – 1.0%` CPU** · **`0 B / frame`** *(0% en pausa)* | ✔ Cumplido |
+| **Suscripción `CompositionTarget.Rendering`** | Desuscrito al asentarse | **`0` suscripciones activas** en reposo | ✔ Cumplido |
+| **Conexiones de Red (`TCP` / `UDP`)** | `0` salientes | **`0` TCP / `0` UDP** | ✔ Verificado |
+| **Compilación y Pruebas Unitarias** | `0` advertencias | **`0` advertencias · `657 / 657` pruebas en verde** | ✔ Auditado |
+
+### Declaración de Privacidad y Seguridad
+
+- **Sin Telemetría ni Red:** openDynamic no envía analíticas ni realiza conexiones de red; el widget de red consulta únicamente interfaces locales del sistema operativo.
+- **Sin Hooks Globales:** No utiliza `WH_KEYBOARD_LL` ni `WH_MOUSE_LL`.
+- **Datos Sensibles Solo en RAM:** El portapapeles reciente (opt-in) y el búfer PCM del espectro de audio se procesan únicamente en memoria volátil y jamás se escriben en disco.
+- **Logs Auditados (`Serilog`):** Nivel `Information` en `Release` bajo `%LocalAppData%\openDynamic\logs`, con redacción automática de rutas de usuario, nombres de archivo, títulos multimedia, SSIDs Wi-Fi, periféricos y etiquetas de temporizador.
 
 ---
 
-## Visualizador de Audio Reactivo y Privacidad
+## Arquitectura y Documentación
 
-El widget multimedia incorpora un analizador de espectro reactivo en tiempo real integrado directamente en la muesca Notch:
+La solución separa estrictamente el motor matemático y de dominio puro (`OpenDynamic.Core`, `net10.0`, cero dependencias de Windows) de la capa de presentación nativa (`OpenDynamic.App`, WPF `PerMonitorV2` + adaptadores Win32/WinRT/WASAPI).
 
-- **Modos Configurables (`AudioVisualizerMode`):**
-  - **Deshabilitado (`Disabled`):** Muestra el icono estático de ecualizador sin procesamiento de audio ni animación.
-  - **Simulado (`Simulated`):** Ondas sinusoidales matemáticas generadas localmente a ~30 FPS para equipos con audio de baja latencia o sin permisos WASAPI.
-  - **Reactivo Real (`Real` - Predeterminado cuando reactivo está activo):** Captura en búfer circular de bucle invertido (`WasapiLoopbackCapture`) con descomposición armónica en tiempo real.
-- **FFT Pura de Cero Dependencias y Cero Asignaciones:**
-  - Implementación matemática propia de **Cooley-Tukey Radix-2** iterativa en `OpenDynamic.Core` con ventana de Hann y solapamiento del 50%. Cero librerías externas de procesamiento digital de señales.
-  - Cero asignaciones en memoria dinámica (*0 per-frame heap allocations*): todos los búferes (`float[]`, `Complex[]`) son preasignados y reutilizados de forma estricta.
-  - Descomposición en **12 bandas logarítmicas** (modo Compacto) y **24 bandas logarítmicas** (modo Expandido) con suavizado temporal asimétrico (*fast attack* 0.65 / *slow decay* 0.85).
-- **Política de Activación Estricta (`VisualizerActivationPolicy`):**
-  - La captura WASAPI y el bucle de dibujo a ~30 FPS se activan **única y exclusivamente** si:
-    1. Hay reproducción multimedia activa confirmada por GSMTC (`IsMediaPlaying == true`).
-    2. El widget multimedia está visible en la isla.
-    3. La isla no está oculta (`IslandState != Hidden`).
-    4. No hay una aplicación en pantalla completa exclusiva activa.
-  - En cuanto la música se pausa, se cambia de pista o se oculta la isla, la captura se detiene de inmediato, desuscribiéndose del compositor WPF y volviendo instantáneamente a **0% de CPU**.
-- **Privacidad y Seguridad Absoluta (Regla de Oro 10):**
-  - El búfer de audio PCM se procesa **exclusiva y transitoriamente en memoria RAM**.
-  - Queda prohibida y anulada cualquier persistencia en disco, generación de archivos temporales o registro de amplitudes y frecuencias en registros de Serilog.
-- **Resiliencia de Hardware de Audio:**
-  - Tolerancia a errores COM WASAPI con degradación elegante automática al modo Simulado.
-  - Reconexión en caliente inmediata ante cambios en el dispositivo de salida predeterminado mediante notificaciones de `IMMNotificationClient`.
+### Recursos de Documentación
 
----
+| Documento | Descripción |
+|---|---|
+| [**Arquitectura y Guía de Widgets (`docs/arquitectura.md`)**](./docs/arquitectura.md) | Diagramas Mermaid de capas, flujo de `IslandOrchestrator`, FSM y guía de 10 pasos para crear nuevos widgets. |
+| [**Notas de Lanzamiento v2.0.1 (`docs/release-notes-2.0.1.md`)**](./docs/release-notes-2.0.1.md) | Detalle de ADR-032, fijación de dependencias CI por SHA, contención asíncrona y consolidación de auditoría. |
+| [**Notas de Lanzamiento v2.0.0 (`docs/release-notes-2.0.0.md`)**](./docs/release-notes-2.0.0.md) | Resumen ejecutivo del lanzamiento mayor v2.0.0 y guía de actualización desde v1.0.0. |
+| [**Registro de Decisiones (`DECISIONS.md`)**](./DECISIONS.md) | Histórico técnico completo desde ADR-001 hasta ADR-032. |
+| **Auditoría Integral** | Verificación de seguridad, concurrencia, ciclo de vida, accesibilidad y rendimiento en [`docs/auditoria-v2.0.0.md`](./docs/auditoria-v2.0.0.md) y [`AUDITORIA.md`](./AUDITORIA.md). |
+| [**Matriz de Pruebas (`docs/pruebas.md`)**](./docs/pruebas.md) | Cobertura unitaria determinista y protocolo de pruebas manuales `[MANUAL]`. |
+| [**Gobernanza OSS**](./CONTRIBUTING.md) | [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`SECURITY.md`](./SECURITY.md), [`CHANGELOG.md`](./CHANGELOG.md) y [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md). |
 
-## Reloj Ambiental en Reposo (Upper Notch UI)
+### Stack Tecnológico
 
-openDynamic incorpora un widget de reloj ambiental diseñado para consultar la hora y fecha de manera no intrusiva al interactuar con la Dynamic Island cuando no hay actividades prioritarias en curso:
-
-- **Activación por Sobrevuelo (`ActivationMode.OnHover`):** Al acercar el cursor a la franja sensora superior (`120x4 DIP` centrada en el borde superior) cuando la isla se encuentra en reposo (`Hidden`), se despliega suavemente mostrando la hora local, día de la semana y fecha completa.
-- **Presupuesto Estricto de Rendimiento (0% CPU y 0 Timers en Reposo):** No existe ningún temporizador corriendo en estado `Hidden`. El `DispatcherTimer` del reloj solo se reserva y ejecuta mientras el reloj está visible en pantalla; se detiene y destruye de forma instantánea al ocultarse la muesca.
-- **Alineación de Precisión al Minuto:** Sincronizado para disparar su primer tick exactamente en el segundo `:00.000` del minuto entrante, evitando ciclos de reloj innecesarios por segundo cuando los segundos no están habilitados.
-- **Sincronización Reactiva Win32 (`WM_TIMECHANGE`):** Escucha mensajes nativos del sistema y `SystemEvents.TimeChanged` para actualizarse de inmediato ante cambios manuales de hora o ajustes de zona horaria sin incurrir en bucles de sondeo continuo (cero polling).
-- **Formatos y Localización Cultural:** Respeta la configuración regional de Windows (`CultureInfo.CurrentCulture`) con soporte configurable para 12 horas (AM/PM), 24 horas, visualización opcional de segundos y número de semana según el estándar ISO 8601.
+| Capa | Tecnologías |
+|---|---|
+| **Núcleo & Lenguaje** | C# 13+ (`LangVersion latest`), .NET 10 (`net10.0` / `net10.0-windows10.0.19041.0`) |
+| **Interfaz & Patrón** | WPF (`PerMonitorV2`, UI Automation), `CommunityToolkit.Mvvm` (`8.4.2`) |
+| **Inyección de Dependencias** | `Microsoft.Extensions.DependencyInjection` (`10.0.12`) |
+| **Audio & Multimedia** | `NAudio.Wasapi` (`2.3.0`), FFT Cooley-Tukey Radix-2 en Core, WinRT `Windows.Media.Control` |
+| **Integración Windows** | `H.NotifyIcon.Wpf` (`2.4.1`), Win32 `RegisterHotKey` / `WM_POWERBROADCAST` / `SHFileOperationW` |
+| **Persistencia & Logs** | `System.Text.Json` (esquema v14 atómico con `.bak`), `Serilog` (`4.4.0`) + `Serilog.Sinks.File` (`7.0.0`) |
+| **Calidad & Empaquetado** | `xUnit` (`2.9.3`, 657 pruebas), `TreatWarningsAsErrors`, Inno Setup 6 (ReadyToRun) |
 
 ---
 
-## Documentación Técnica y Gobernanza
+## Compilación y Desarrollo
 
-- **[Notas de Lanzamiento v2.0.1 (`docs/release-notes-2.0.1.md`)](./docs/release-notes-2.0.1.md):** Correcciones de rendimiento (ADR-032), fijación de acciones de CI y robustez asíncrona.
-- **[Notas de Lanzamiento v2.0.0 (`docs/release-notes-2.0.0.md`)](./docs/release-notes-2.0.0.md):** Resumen ejecutivo de las 10 nuevas fases, mejoras de rendimiento y guía de actualización desde `v1.0.0`.
-- **[Informe de Auditoría Integral v2.0.0 (`docs/auditoria-v2.0.0.md`)](./docs/auditoria-v2.0.0.md):** Auditoría de extremo a extremo (Pasadas A y B), resolución de los 30 hallazgos (`AUD-001` a `AUD-030`) y mediciones reales Antes vs. Después.
-- **[Arquitectura y Guía para Desarrolladores (`docs/arquitectura.md`)](./docs/arquitectura.md):** Diagramas conceptuales de capas (Core vs. App), los 12 widgets del sistema, flujo del `IslandOrchestrator`, ciclo de vida de la FSM y la **Guía de 10 pasos** para crear e integrar nuevos widgets desde cero.
-- **[Registro de Decisiones de Arquitectura (`DECISIONS.md`)](./DECISIONS.md):** Registro histórico y justificación de las 32 decisiones técnicas (ADR-001 a ADR-032).
-- **[Matriz de Validación y Pruebas (`docs/pruebas.md`)](./docs/pruebas.md):** Pruebas unitarias automatizadas y protocolo de pruebas manuales de sistema (`[MANUAL]`).
-- **[Auditoría Técnica (`AUDITORIA.md`)](./AUDITORIA.md):** Auditoría de seguridad, concurrencia, ciclo de vida y accesibilidad (`v2.0.0` / `audit/fixes`).
-- **[Gobernanza y Seguridad](./SECURITY.md):** [`SECURITY.md`](./SECURITY.md), [`CONTRIBUTING.md`](./CONTRIBUTING.md) y [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md).
-
----
-
-## Stack Tecnológico
-
-- **Lenguaje / Runtime:** C# 13+, .NET 10
-- **Interfaz de Usuario:** WPF (`net10.0-windows10.0.19041.0`) con soporte `PerMonitorV2` DPI y UI Automation
-- **Patrón Arquitectónico:** MVVM mediante `CommunityToolkit.Mvvm` (`8.4.2`)
-- **Inyección de Dependencias:** `Microsoft.Extensions.DependencyInjection` (`10.0.12`)
-- **Audio:** `NAudio.Wasapi` (`2.3.0` — `MMDeviceEnumerator`, `AudioEndpointVolume`, `WasapiLoopbackCapture`), FFT Cooley-Tukey Radix-2 pura en Core (cero dependencias externas)
-- **Multimedia:** WinRT `Windows.Media.Control` (GSMTC) con extrapolación continua y miniaturas congeladas
-- **Bandeja del Sistema (Tray):** `H.NotifyIcon.Wpf` (`2.4.1`, cero WinForms)
-- **Atajos Globales:** Win32 `RegisterHotKey` / `UnregisterHotKey` mediante WndProc
-- **Configuración y Persistencia:** `System.Text.Json` en `%AppData%\openDynamic\settings.json` (esquema v14 con migración automática, `SanitizeAndClamp` y debounce de 500ms)
-- **Registro de Eventos (Logging):** `Serilog` (`4.4.0`) y `Serilog.Sinks.File` (`7.0.0`) en `%LocalAppData%\openDynamic\logs` (nivel `Information` en Release con redacción de datos personales)
-- **Pruebas Unitarias:** `xUnit` (`2.9.3`, 657 pruebas)
-- **Instalador:** Inno Setup 6 (distribución ReadyToRun)
-
----
-
-## Compilación y Pruebas para Desarrolladores
-
-### Restaurar dependencias:
 ```powershell
+# 1. Restaurar dependencias
 dotnet restore openDynamic.sln
-```
 
-### Compilar la solución en Release (TreatWarningsAsErrors):
-```powershell
-dotnet build openDynamic.sln -c Release
-```
+# 2. Verificar formato (.editorconfig)
+dotnet format openDynamic.sln --verify-no-changes --no-restore
 
-### Ejecutar las pruebas unitarias:
-```powershell
-dotnet test openDynamic.sln -c Release
-```
+# 3. Compilar en modo Release (0 advertencias permitidas)
+dotnet build openDynamic.sln -c Release --no-restore
 
-### Ejecutar la aplicación en modo de verificación (humo):
-```powershell
-dotnet run --project src/OpenDynamic.App/OpenDynamic.App.csproj -- --smoke-test
-```
+# 4. Ejecutar las 657 pruebas unitarias
+dotnet test openDynamic.sln -c Release --no-build
 
-### Publicar con optimización ReadyToRun (R2R):
-```powershell
+# 5. Ejecutar verificación rápida de arranque y cierre limpio (smoke test)
+dotnet run --project src/OpenDynamic.App/OpenDynamic.App.csproj -c Release -- --smoke-test
+
+# 6. Publicar paquete ReadyToRun (win-x64)
 dotnet publish src/OpenDynamic.App/OpenDynamic.App.csproj -c Release -r win-x64 -p:PublishReadyToRun=true --self-contained false -o publish
 ```
 
 ---
 
-## Autoría y Créditos
+## Contribución, Autoría y Licencia
 
-- **Desarrollador Principal y Autor del Proyecto:** (https://github.com/DAHL13)
-- **Asistencia de Inteligencia Artificial:** El desarrollo de openDynamic contó con la asistencia de Inteligencia Artificial como copiloto técnico para el diseño arquitectónico, implementación de código y control de calidad (QA).
+Las contribuciones son bienvenidas; consulta previamente [`CONTRIBUTING.md`](./CONTRIBUTING.md) para conocer las Reglas de Oro de rendimiento, pruebas y formato de commits.
 
----
-
-## Licencia
-
-Este proyecto se distribuye bajo los términos de la **[Licencia MIT](./LICENSE)**. Para más detalles sobre permisos, condiciones y limitaciones de responsabilidad, consulta el archivo oficial [`LICENSE`](./LICENSE).
-
+- **Autor y Desarrollador Principal:** [@DAHL13](https://github.com/DAHL13)
+- **Asistencia de Inteligencia Artificial:** El diseño arquitectónico, implementación y aseguramiento de calidad (QA) de openDynamic contaron con asistencia técnica de Inteligencia Artificial.
+- **Licencia:** Distribuido bajo la **[Licencia MIT](./LICENSE)**. Consulta [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md) para las atribuciones de dependencias de terceros.

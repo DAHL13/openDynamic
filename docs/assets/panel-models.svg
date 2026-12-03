@@ -1,0 +1,239 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" width="920" height="560" role="img" aria-labelledby="pmTitle pmDesc">
+  <title id="pmTitle">Modelos Visuales del Panel Upper Notch — openDynamic</title>
+  <desc id="pmDesc">Diagrama visual de los cuatro estados del panel de openDynamic: Sensor en reposo (Hidden), Modo Compacto (200x36 DIP), Modo Split Multitasking (280 DIP con satélite y sensores de privacidad) y Modo Expandido (400x185 DIP).</desc>
+
+  <defs>
+    <linearGradient id="canvasBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F131C" />
+      <stop offset="100%" stop-color="#090B10" />
+    </linearGradient>
+
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#171B26" />
+      <stop offset="100%" stop-color="#11151F" />
+    </linearGradient>
+
+    <linearGradient id="accentCyanBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#60A5FA" />
+    </linearGradient>
+
+    <linearGradient id="tileBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+
+    <linearGradient id="albumArt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+
+    <linearGradient id="specGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="55%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#E0F2FE" />
+    </linearGradient>
+
+    <filter id="notchShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.7" />
+    </filter>
+  </defs>
+
+  <!-- Outer Studio Card -->
+  <rect x="1" y="1" width="918" height="558" rx="18" fill="url(#canvasBg)" stroke="#252A36" stroke-width="1.5" />
+
+  <!-- Header Strip -->
+  <text x="32" y="38" fill="#F8FAFC" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Upper Notch UI · Modelos Visuales del Panel</text>
+  <text x="32" y="57" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="12">Anclaje ortogonal al bisel superior (OffsetY = 0.0 DIP) con esquinas superiores planas (0 DIP) e inferiores curvadas (14–16 DIP)</text>
+  <rect x="748" y="24" width="140" height="26" rx="13" fill="#172033" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1" />
+  <text x="818" y="41" text-anchor="middle" fill="#38BDF8" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="11" font-weight="600">Spring Physics FSM</text>
+
+  <!-- ==================== CARD 1: HIDDEN SENSOR ==================== -->
+  <g transform="translate(32, 78)">
+    <rect x="0" y="0" width="416" height="196" rx="14" fill="url(#cardBg)" stroke="#262C3B" stroke-width="1.2" />
+
+    <rect x="20" y="18" width="376" height="106" rx="10" fill="#0B0E15" stroke="#1E2433" stroke-width="1" />
+    <rect x="20" y="18" width="376" height="14" rx="4" fill="#06080C" />
+    <line x1="20" y1="32" x2="396" y2="32" stroke="#334155" stroke-width="1" />
+    <text x="32" y="28" fill="#64748B" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="8.5">BISEL SUPERIOR (Y = 0 DIP)</text>
+
+    <rect x="148" y="32" width="120" height="5" rx="2.5" fill="#38BDF8" fill-opacity="0.32" stroke="#38BDF8" stroke-opacity="0.85" stroke-width="1" />
+    <path d="M208 48 L208 62 M203 53 L208 47 L213 53" stroke="#38BDF8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <rect x="122" y="68" width="172" height="24" rx="12" fill="#131926" stroke="#2B3447" stroke-width="1" />
+    <text x="208" y="83.5" text-anchor="middle" fill="#CBD5E1" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5">Hover · Rueda · Atajo Win+Ctrl+I</text>
+
+    <text x="20" y="149" fill="#F8FAFC" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">01 · Sensor en Reposo (Hidden)</text>
+    <rect x="292" y="136" width="104" height="20" rx="6" fill="#0F2922" stroke="#22C55E" stroke-opacity="0.4" stroke-width="1" />
+    <text x="344" y="150" text-anchor="middle" fill="#4ADE80" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="10" font-weight="600">0.00% CPU</text>
+    <text x="20" y="170" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="11.5">Franja invisible 120×4 DIP (cápsula 80×4 · opacidad 0.01).</text>
+    <text x="20" y="185" fill="#64748B" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5">0 temporizadores activos; despierta con el Reloj Ambiental.</text>
+  </g>
+
+  <!-- ==================== CARD 2: COMPACT MODE ==================== -->
+  <g transform="translate(472, 78)">
+    <rect x="0" y="0" width="416" height="196" rx="14" fill="url(#cardBg)" stroke="#262C3B" stroke-width="1.2" />
+
+    <rect x="20" y="18" width="376" height="106" rx="10" fill="#0B0E15" stroke="#1E2433" stroke-width="1" />
+    <rect x="20" y="18" width="376" height="14" rx="4" fill="#06080C" />
+    <line x1="20" y1="32" x2="396" y2="32" stroke="#334155" stroke-width="1" />
+
+    <g filter="url(#notchShadow)">
+      <path d="M 98,32 L 318,32 L 318,56 A 14,14 0 0 1 304,70 L 112,70 A 14,14 0 0 1 98,56 Z" fill="#000000" />
+      <path d="M 98.75,32 L 98.75,56 A 13.25,13.25 0 0 0 112,69.25 L 304,69.25 A 13.25,13.25 0 0 0 317.25,56 L 317.25,32"
+            fill="none" stroke="url(#accentCyanBlue)" stroke-width="1.4" />
+
+      <rect x="111" y="40" width="22" height="22" rx="5.5" fill="url(#albumArt)" />
+      <g transform="translate(115.5, 44.5) scale(0.54)">
+        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" fill="#FFFFFF" />
+      </g>
+
+      <text x="140" y="49" fill="#FFFFFF" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Midnight City</text>
+      <text x="140" y="60" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="8.8">M83 · Audio GSMTC</text>
+
+      <g fill="url(#specGrad)">
+        <rect x="266" y="51" width="2" height="9" rx="1" />
+        <rect x="269.5" y="47" width="2" height="13" rx="1" />
+        <rect x="273" y="44" width="2" height="16" rx="1" />
+        <rect x="276.5" y="48" width="2" height="12" rx="1" />
+        <rect x="280" y="43" width="2" height="17" rx="1" />
+        <rect x="283.5" y="45" width="2" height="15" rx="1" />
+        <rect x="287" y="49" width="2" height="11" rx="1" />
+        <rect x="290.5" y="46" width="2" height="14" rx="1" />
+        <rect x="294" y="50" width="2" height="10" rx="1" />
+        <rect x="297.5" y="48" width="2" height="12" rx="1" />
+        <rect x="301" y="52" width="2" height="8" rx="1" />
+        <rect x="304.5" y="54" width="2" height="6" rx="1" />
+      </g>
+    </g>
+
+    <text x="208" y="96" text-anchor="middle" fill="#64748B" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="9.5">CornerRadius: (0, 0, 14, 14) · Borde dinámico</text>
+
+    <text x="20" y="149" fill="#F8FAFC" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">02 · Modo Compacto (Compact)</text>
+    <rect x="304" y="136" width="92" height="20" rx="6" fill="#172033" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1" />
+    <text x="350" y="150" text-anchor="middle" fill="#60A5FA" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="10" font-weight="600">200 × 36 DIP</text>
+    <text x="20" y="170" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="11.5">Actividad principal única con espectro FFT de 12 bandas.</text>
+    <text x="20" y="185" fill="#64748B" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5">Soporta rueda de ratón para volumen y salto horizontal.</text>
+  </g>
+
+  <!-- ==================== CARD 3: SPLIT MULTITASKING ==================== -->
+  <g transform="translate(32, 294)">
+    <rect x="0" y="0" width="416" height="236" rx="14" fill="url(#cardBg)" stroke="#262C3B" stroke-width="1.2" />
+
+    <rect x="20" y="18" width="376" height="146" rx="10" fill="#0B0E15" stroke="#1E2433" stroke-width="1" />
+    <rect x="20" y="18" width="376" height="14" rx="4" fill="#06080C" />
+    <line x1="20" y1="32" x2="396" y2="32" stroke="#334155" stroke-width="1" />
+
+    <g filter="url(#notchShadow)">
+      <!-- Main Split Notch -->
+      <path d="M 64,32 L 288,32 L 288,56 A 14,14 0 0 1 274,70 L 78,70 A 14,14 0 0 1 64,56 Z" fill="#000000" />
+      <path d="M 64.75,32 L 64.75,56 A 13.25,13.25 0 0 0 78,69.25 L 274,69.25 A 13.25,13.25 0 0 0 287.25,56 L 287.25,32"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="1.3" />
+
+      <circle cx="84" cy="51" r="7" fill="none" stroke="#F59E0B" stroke-width="1.6" />
+      <path d="M84 47v4.2l2.8 1.8" stroke="#F59E0B" stroke-width="1.6" stroke-linecap="round" fill="none" />
+      <text x="100" y="54.5" fill="#FFFFFF" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="600">Pomodoro</text>
+      <text x="273" y="55" text-anchor="end" fill="#FBBF24" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="12" font-weight="700">24:59</text>
+
+      <line x1="289" y1="51" x2="299" y2="51" stroke="#38BDF8" stroke-width="1.2" stroke-dasharray="2 2" />
+
+      <!-- Satellite Notch -->
+      <path d="M 300,32 L 354,32 L 354,56 A 14,14 0 0 1 340,70 L 314,70 A 14,14 0 0 1 300,56 Z" fill="#000000" />
+      <path d="M 300.75,32 L 300.75,56 A 13.25,13.25 0 0 0 314,69.25 L 340,69.25 A 13.25,13.25 0 0 0 353.25,56 L 353.25,32"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="1.3" />
+
+      <circle cx="316" cy="51" r="9.5" fill="url(#albumArt)" />
+      <g transform="translate(310.8, 45.8) scale(0.43)">
+        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" fill="#FFFFFF" />
+      </g>
+
+      <circle cx="335" cy="46.5" r="3" fill="#34C759" />
+      <circle cx="335" cy="55.5" r="3" fill="#FF9500" />
+    </g>
+
+    <text x="176" y="96" text-anchor="middle" fill="#64748B" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10">Principal (234×36)</text>
+    <text x="327" y="96" text-anchor="middle" fill="#64748B" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10">Satélite + Privacidad</text>
+    <rect x="92" y="114" width="232" height="24" rx="12" fill="#131926" stroke="#2B3447" stroke-width="1" />
+    <text x="208" y="129.5" text-anchor="middle" fill="#38BDF8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10">Clic en el satélite para intercambiar actividades</text>
+
+    <text x="20" y="189" fill="#F8FAFC" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">03 · Modo Split Multitasking</text>
+    <rect x="296" y="176" width="100" height="20" rx="6" fill="#1E1B38" stroke="#818CF8" stroke-opacity="0.45" stroke-width="1" />
+    <text x="346" y="190" text-anchor="middle" fill="#A5B4FC" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="10" font-weight="600">280 × 36 DIP</text>
+    <text x="20" y="210" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="11.5">Dos actividades simultáneas separadas por 10 DIP de espacio.</text>
+    <text x="20" y="225" fill="#64748B" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5">El satélite aloja cámara (#34C759) y micrófono (#FF9500) sin solapes.</text>
+  </g>
+
+  <!-- ==================== CARD 4: EXPANDED MODE ==================== -->
+  <g transform="translate(472, 294)">
+    <rect x="0" y="0" width="416" height="236" rx="14" fill="url(#cardBg)" stroke="#262C3B" stroke-width="1.2" />
+
+    <rect x="20" y="18" width="376" height="146" rx="10" fill="#0B0E15" stroke="#1E2433" stroke-width="1" />
+    <rect x="20" y="18" width="376" height="14" rx="4" fill="#06080C" />
+    <line x1="20" y1="32" x2="396" y2="32" stroke="#334155" stroke-width="1" />
+
+    <!-- Expanded Notch (y=32..152, height=120, bottom r=16, clean breathing room!) -->
+    <g filter="url(#notchShadow)">
+      <path d="M 60,32 L 356,32 L 356,136 A 16,16 0 0 1 340,152 L 76,152 A 16,16 0 0 1 60,136 Z" fill="#000000" />
+      <path d="M 60.75,32 L 60.75,136 A 15.25,15.25 0 0 0 76,151.25 L 340,151.25 A 15.25,15.25 0 0 0 355.25,136 L 355.25,32"
+            fill="none" stroke="url(#accentCyanBlue)" stroke-width="1.4" />
+
+      <!-- Row 0: Artwork + Metadata + Open App Icon -->
+      <rect x="76" y="42" width="28" height="28" rx="6.5" fill="url(#albumArt)" />
+      <g transform="translate(82.5, 48.5) scale(0.64)">
+        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" fill="#FFFFFF" />
+      </g>
+      <text x="112" y="53" fill="#FFFFFF" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Bohemian Rhapsody</text>
+      <text x="112" y="64.5" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="8.5">Queen · A Night at the Opera</text>
+      <rect x="326" y="44" width="14" height="14" rx="3" fill="#FFFFFF" fill-opacity="0.1" />
+      <path d="M330 54l6-6m0 0h-4m4 0v4" stroke="#CBD5E1" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+      <!-- Row 1: Interactive Seek Bar + Timestamps -->
+      <rect x="82" y="79" width="252" height="3.5" rx="1.75" fill="#FFFFFF" fill-opacity="0.18" />
+      <rect x="82" y="79" width="148" height="3.5" rx="1.75" fill="url(#accentCyanBlue)" />
+      <circle cx="230" cy="80.75" r="3" fill="#FFFFFF" />
+      <text x="82" y="91" fill="#64748B" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="7.5">02:41</text>
+      <text x="334" y="91" text-anchor="end" fill="#64748B" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="7.5">05:54</text>
+
+      <!-- Row 2: 24-Band Logarithmic Spectrum Visualizer (baseline y=114) -->
+      <g fill="url(#specGrad)">
+        <rect x="148" y="107" width="2.5" height="6" rx="1" />
+        <rect x="153" y="104" width="2.5" height="9" rx="1" />
+        <rect x="158" y="101" width="2.5" height="12" rx="1" />
+        <rect x="163" y="105" width="2.5" height="8" rx="1" />
+        <rect x="168" y="99" width="2.5" height="14" rx="1" />
+        <rect x="173" y="96" width="2.5" height="17" rx="1" />
+        <rect x="178" y="100" width="2.5" height="13" rx="1" />
+        <rect x="183" y="103" width="2.5" height="10" rx="1" />
+        <rect x="188" y="98" width="2.5" height="15" rx="1" />
+        <rect x="193" y="95" width="2.5" height="18" rx="1" />
+        <rect x="198" y="99" width="2.5" height="14" rx="1" />
+        <rect x="203" y="97" width="2.5" height="16" rx="1" />
+        <rect x="208" y="101" width="2.5" height="12" rx="1" />
+        <rect x="213" y="96" width="2.5" height="17" rx="1" />
+        <rect x="218" y="100" width="2.5" height="13" rx="1" />
+        <rect x="223" y="103" width="2.5" height="10" rx="1" />
+        <rect x="228" y="98" width="2.5" height="15" rx="1" />
+        <rect x="233" y="102" width="2.5" height="11" rx="1" />
+        <rect x="238" y="104" width="2.5" height="9" rx="1" />
+        <rect x="243" y="101" width="2.5" height="12" rx="1" />
+        <rect x="248" y="105" width="2.5" height="8" rx="1" />
+        <rect x="253" y="107" width="2.5" height="6" rx="1" />
+        <rect x="258" y="106" width="2.5" height="7" rx="1" />
+        <rect x="263" y="108" width="2.5" height="5" rx="1" />
+      </g>
+
+      <!-- Row 3: Playback Transport Controls (centered at y=132) -->
+      <path d="M174 127.5v9h2v-9h-2zm2.5 4.5 6.5 4.5v-9l-6.5 4.5z" fill="#E2E8F0" />
+      <circle cx="208" cy="132" r="11" fill="url(#tileBlue)" />
+      <rect x="204.2" y="127.3" width="2.6" height="9.4" rx="1" fill="#000000" />
+      <rect x="209.2" y="127.3" width="2.6" height="9.4" rx="1" fill="#000000" />
+      <path d="M233 127.5l6.5 4.5-6.5 4.5v-9zm7.5 0v9h2v-9h-2z" fill="#E2E8F0" />
+    </g>
+
+    <text x="20" y="189" fill="#F8FAFC" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">04 · Modo Expandido (Expanded)</text>
+    <rect x="296" y="176" width="100" height="20" rx="6" fill="#172033" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1" />
+    <text x="346" y="190" text-anchor="middle" fill="#38BDF8" font-family="Cascadia Code, Consolas, ui-monospace, monospace" font-size="10" font-weight="600">400 × 185 DIP</text>
+    <text x="20" y="210" fill="#94A3B8" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="11.5">Controles interactivos completos, 24 bandas FFT y gestos táctiles.</text>
+    <text x="20" y="225" fill="#64748B" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif" font-size="10.5">Se despliega con clic o hover (&gt;250 ms) sin robar foco de teclado.</text>
+  </g>
+</svg>
