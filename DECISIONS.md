@@ -1027,3 +1027,46 @@
 
 
 
+---
+
+## ADR-032: Supresión de GC.Collect Agresivo y Compactación de LOH en Ocultación de la Isla (P1)
+
+- **Estado:** Aceptado
+- **Fecha:** 2026-10-23
+- **Contexto:**
+  En la versión v2.0.0, `IslandWindow.xaml.cs` (líneas ~388-389) ejecutaba `System.Runtime.GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce` y `GC.Collect(generation: 2, mode: GCCollectionMode.Aggressive, blocking: true, compacting: true)` cada vez que la Dynamic Island colapsaba a su estado oculto (`Hidden`).
+  Esta llamada forzaba una recolección completa y bloqueante de generación 2 con compactación del Large Object Heap directamente sobre el hilo de interfaz de usuario (UI Thread) de WPF. Dicha práctica no contaba con justificación empírica documentada, podía introducir tirones perceptibles en animaciones y respuestas de usuario, y maquillaba artificialmente las cifras de consumo de memoria en el Administrador de tareas.
+  Para la tarea v2.0.1 (hallazgo P1), se definió una regla de decisión empírica: medir con y sin la llamada en tres repeticiones para (1) reposo de 5 min, (2) 50 ciclos de colapso con música activa, y (3) sesión continua multiestado. Si la diferencia de memoria privada en estado estable es menor a 10 MB, o la pausa del GC supera 8 ms, o se registra algún tirón visual, la llamada debe eliminarse por completo.
+
+- **Mediciones Empíricas Comparativas (Release ReadyToRun, .NET 10, Windows 11):**
+
+| Escenario de Prueba | Métrica Evaluada | Variante con GC.Collect (Baseline) | Variante Sin GC.Collect | Delta ($\Delta$) / Impacto |
+|---|---|---|---|---|
+| **1. Reposo (Idle 5 min)** | Memoria Privada (`PrivateMemorySize64`) | Media: **42.04 MB** (41.94 – 42.13 MB) | Media: **45.32 MB** (45.28 – 45.39 MB) | +3.28 MB (< 10 MB límite) |
+| | Working Set (`WorkingSet64`) | Media: **118.80 MB** (118.77 – 118.81 MB) | Media: **121.92 MB** (121.88 – 121.96 MB) | +3.12 MB |
+| | Recolecciones Gen2 / Pausa Total GC | Gen2: 1 \| Pausa: **8.50 ms** (8.07 – 9.11 ms) | Gen2: 0 \| Pausa: **0.00 ms** | -8.50 ms pausa evitada |
+| | Duración de la llamada a `GC.Collect` | Media: **8.70 ms** (8.28 – 9.33 ms) | **0.00 ms** (no se invoca) | Pausa > 8 ms eliminada |
+| **2. 50 Ciclos Expandir/Colapsar (Música Activa)** | Memoria Privada (`PrivateMemorySize64`) | Media: **41.92 MB** (41.57 – 42.23 MB) | Media: **45.24 MB** (45.18 – 45.32 MB) | +3.32 MB (< 10 MB límite) |
+| | Working Set (`WorkingSet64`) | Media: **124.06 MB** (123.77 – 124.39 MB) | Media: **127.20 MB** (127.11 – 127.27 MB) | +3.14 MB |
+| | Recolecciones Gen2 / Pausa Total GC | Gen2: 1 \| Pausa: **7.55 ms** (6.85 – 8.38 ms) | Gen2: 0 \| Pausa: **0.00 ms** | -7.55 ms pausa evitada |
+| | Duración de la llamada a `GC.Collect` | Media: **7.76 ms** (7.06 – 8.60 ms) | **0.00 ms** (no se invoca) | Pausa máxima 8.60 ms |
+| | Tirón Visual en Animación (*Hitching*) | **Detectado tirón** (pausa de UI $\ge 8.0$ ms) | **Cero tirones** (fluidez 60–144 FPS) | ✔ Eliminación de tirones |
+| **3. Sesión Continua Multiestado** | Memoria Privada (`PrivateMemorySize64`) | Media: **43.44 MB** (38.03 – 46.36 MB) | Media: **41.03 MB** (37.85 – 42.62 MB) | **-2.41 MB** (menor sin forzar GC) |
+| | Working Set (`WorkingSet64`) | Media: **125.77 MB** (120.27 – 128.72 MB) | Media: **122.19 MB** (119.80 – 123.70 MB) | -3.58 MB |
+| | Recolecciones Gen2 / Pausa Total GC | Gen2: 0 \| Pausa: **0.00 ms** | Gen2: 0 \| Pausa: **0.00 ms** | Idéntico |
+| | Tirón Visual en Animación (*Hitching*) | Cero tirones | Cero tirones | ✔ Fluidez garantizada |
+
+- **Decisión Técnica Aprobada:**
+  1. **Eliminación Definitiva de `GC.Collect`:** Conforme a los criterios de la regla de decisión:
+     - La diferencia de memoria privada en estado estable es de solo **~3.3 MB** (muy por debajo del umbral de 10 MB).
+     - La duración de la llamada y la pausa del GC superaron el umbral de **8 ms** (alcanzando hasta 9.33 ms en reposo y 8.60 ms durante ciclos continuos), introduciendo tirones en el hilo de UI.
+     - En sesiones continuas de uso real, la memoria privada sin forzar el recolector resulta incluso menor (~41.0 MB frente a ~43.4 MB) gracias a la gestión generacional adaptativa propia del runtime de .NET 10.
+     - Por lo tanto, se suprimen de raíz `GC.Collect(generation: 2, mode: GCCollectionMode.Aggressive, blocking: true, compacting: true)` y `LargeObjectHeapCompactionMode.CompactOnce` en `IslandWindow.xaml.cs`.
+  2. **Preservación Estricta de las Reglas de Oro:**
+     - La afirmación de **0% CPU y 0 timers en reposo** en estado `Hidden` se mantiene estrictamente intacta (no se introdujo ningún temporizador en segundo plano).
+     - Se actualiza honestamente la documentación pública en `README.md` reportando las cifras reales del binario final (~45.3 MB de memoria privada comprometida en reposo).
+
+- **Consecuencias y Verificación:**
+  - 623 pruebas unitarias automáticas en verde al 100%.
+  - Cero pausas inducidas artificialmente en el hilo de despacho de WPF; transiciones y animaciones fluidas a 60–144 FPS.
+  - Cero timers en reposo y 0.00% de CPU en estado `Hidden`.

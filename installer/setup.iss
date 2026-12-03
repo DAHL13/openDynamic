@@ -1,11 +1,11 @@
 ; =====================================================================
 ; openDynamic - Inno Setup Script
-; Versión: 2.0.0 (Lanzamiento Mayor v2.0.0)
+; Versión: 2.0.1 (Actualización de Robustez y Rendimiento v2.0.1)
 ; Arquitectura: Windows x64 (WPF, .NET 10)
 ; =====================================================================
 
 #define MyAppName "openDynamic"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.0.1"
 #define MyAppPublisher "DAHL13"
 #define MyAppURL "https://github.com/DAHL13/openDynamic"
 #define MyAppExeName "OpenDynamic.App.exe"

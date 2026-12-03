@@ -276,9 +276,20 @@ public partial class App : Application
                 Log.Information("Scheduled shutdown configured after {Milliseconds} ms.", ms);
                 _ = Task.Run(async () =>
                 {
-                    await Task.Delay(ms);
-                    Log.Information("Scheduled delay elapsed. Shutting down...");
-                    Dispatcher.Invoke(Shutdown);
+                    try
+                    {
+                        await Task.Delay(ms);
+                        Log.Information("Scheduled delay elapsed. Shutting down...");
+                        Dispatcher.Invoke(Shutdown);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Expected during application shutdown
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Exception in scheduled shutdown task ({ExceptionType}).", ex.GetType().Name);
+                    }
                 });
             }
 
@@ -287,8 +298,19 @@ public partial class App : Application
                 Log.Information("Smoke test flag present. Shutting down after 1000 ms...");
                 _ = Task.Run(async () =>
                 {
-                    await Task.Delay(1000);
-                    Dispatcher.Invoke(Shutdown);
+                    try
+                    {
+                        await Task.Delay(1000);
+                        Dispatcher.Invoke(Shutdown);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Expected during application shutdown
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Exception in smoke test shutdown task ({ExceptionType}).", ex.GetType().Name);
+                    }
                 });
             }
         }

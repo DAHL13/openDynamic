@@ -94,19 +94,34 @@ public sealed class WinRtMediaSession : IMediaSession
 
     private async void OnMediaPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
     {
+        if (_isDisposed) return;
+
         try
         {
-            if (_isDisposed) return;
-
-            await UpdateMediaPropertiesAsync();
-            if (_isDisposed) return;
-
-            MediaPropertiesChanged?.Invoke(this, EventArgs.Empty);
+            await HandleMediaPropertiesChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if session is disposed; do not log as error
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Unhandled exception in OnMediaPropertiesChanged for '{SourceAppId}'.", SourceAppId);
+            Log.Error(ex, "Unhandled exception in OnMediaPropertiesChanged ({ExceptionType}).", ex.GetType().Name);
         }
+    }
+
+    internal async Task HandleMediaPropertiesChangedAsync()
+    {
+        if (_isDisposed) return;
+
+        await UpdateMediaPropertiesAsync();
+        if (_isDisposed) return;
+
+        MediaPropertiesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdatePlaybackInfo()

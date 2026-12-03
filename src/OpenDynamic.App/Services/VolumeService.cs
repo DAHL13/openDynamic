@@ -345,7 +345,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
 
         Log.Information("IMMNotificationClient: Default audio endpoint changed (Role: {Role}). Re-hooking.", role);
 
-        _ = Task.Run(() =>
+        RunSafeBackgroundTask(() =>
         {
             if (_isDisposed) return;
 
@@ -364,7 +364,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
             VolumeChanged?.Invoke(this, new VolumeChangedEventArgs(currentVol, isMuted));
             if (_isDisposed) return;
             DefaultDeviceChanged?.Invoke(this, EventArgs.Empty);
-        });
+        }, nameof(OnDefaultDeviceChanged));
 
         return 0;
     }
@@ -393,7 +393,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
         }
 
         Log.Debug("IMMNotificationClient: OnDeviceStateChanged (State: {State})", newState);
-        _ = Task.Run(() =>
+        RunSafeBackgroundTask(() =>
         {
             if (_isDisposed) return;
 
@@ -402,7 +402,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
                 if (_isDisposed) return;
                 HookDefaultDevice_NoLock();
             }
-        });
+        }, nameof(OnDeviceStateChanged));
         return 0;
     }
 
@@ -434,7 +434,7 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
         }
 
         Log.Debug("IMMNotificationClient: OnDeviceRemoved for active endpoint");
-        _ = Task.Run(() =>
+        RunSafeBackgroundTask(() =>
         {
             if (_isDisposed) return;
 
@@ -443,8 +443,32 @@ public sealed class VolumeService : IVolumeController, IMMNotificationClient, ID
                 if (_isDisposed) return;
                 HookDefaultDevice_NoLock();
             }
-        });
+        }, nameof(OnDeviceRemoved));
         return 0;
+    }
+
+    private void RunSafeBackgroundTask(Action action, string operationName)
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (_isDisposed) return;
+                action();
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected during shutdown
+            }
+            catch (ObjectDisposedException)
+            {
+                // Expected if service is disposed
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Exception in {OperationName} background task ({ExceptionType}).", operationName, ex.GetType().Name);
+            }
+        });
     }
 
     public int OnPropertyValueChanged(string pwstrDeviceId, IntPtr key)

@@ -7,7 +7,7 @@ Actualmente se brinda soporte activo de actualizaciones de seguridad para las si
 | Versión | Soporte de Seguridad |
 |---|:---:|
 | `2.0.x` | ✅ Soportada |
-| `< 2.0.0` | ❌ No soportada (actualizar a `v2.0.0+`) |
+| `< 2.0.0` | ❌ No soportada (actualizar a `v2.0.x`) |
 
 ---
 

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using OpenDynamic.Core.Screenshots;
+using Serilog;
 
 namespace OpenDynamic.App.Widgets.Screenshot.Views;
 
@@ -64,6 +65,26 @@ public partial class ScreenshotExpandedView : UserControl
     private async void OnCopyImageClick(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
+        try
+        {
+            await HandleCopyImageClickAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if view/widget is disposed; do not log as error
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Unhandled exception in OnCopyImageClick ({ExceptionType}).", ex.GetType().Name);
+        }
+    }
+
+    internal async Task HandleCopyImageClickAsync()
+    {
         if (DataContext is ScreenshotWidget widget)
         {
             await widget.CopyCurrentImageAsync();

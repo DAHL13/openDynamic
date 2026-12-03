@@ -125,29 +125,46 @@ public sealed class MediaService : IMediaService
         GlobalSystemMediaTransportControlsSessionManager sender,
         CurrentSessionChangedEventArgs args)
     {
-        try
-        {
-            if (_isDisposed) return;
-            await UpdateCurrentSessionAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Unhandled exception in OnSessionManagerCurrentSessionChanged.");
-        }
+        await RunSafeHandlerAsync(HandleCurrentSessionChangedAsync, nameof(OnSessionManagerCurrentSessionChanged));
+    }
+
+    internal async Task HandleCurrentSessionChangedAsync()
+    {
+        if (_isDisposed) return;
+        await UpdateCurrentSessionAsync();
     }
 
     private async void OnSessionManagerSessionsChanged(
         GlobalSystemMediaTransportControlsSessionManager sender,
         SessionsChangedEventArgs args)
     {
+        await RunSafeHandlerAsync(HandleSessionsChangedAsync, nameof(OnSessionManagerSessionsChanged));
+    }
+
+    internal async Task HandleSessionsChangedAsync()
+    {
+        if (_isDisposed) return;
+        await UpdateCurrentSessionAsync();
+    }
+
+    private async Task RunSafeHandlerAsync(Func<Task> handler, string handlerName)
+    {
+        if (_isDisposed) return;
         try
         {
-            if (_isDisposed) return;
-            await UpdateCurrentSessionAsync();
+            await handler();
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during cancellation/shutdown; do not log as error
+        }
+        catch (ObjectDisposedException)
+        {
+            // Expected if service is disposed; do not log as error
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Unhandled exception in OnSessionManagerSessionsChanged.");
+            Log.Error(ex, "Unhandled exception in {HandlerName} ({ExceptionType}).", handlerName, ex.GetType().Name);
         }
     }
 
@@ -245,16 +262,14 @@ public sealed class MediaService : IMediaService
 
     private async void OnCurrentSessionClosed(object? sender, EventArgs e)
     {
-        try
-        {
-            if (_isDisposed) return;
-            Log.Information("Current media session closed by player. Updating media state.");
-            await UpdateCurrentSessionAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Unhandled exception in OnCurrentSessionClosed.");
-        }
+        await RunSafeHandlerAsync(HandleCurrentSessionClosedAsync, nameof(OnCurrentSessionClosed));
+    }
+
+    internal async Task HandleCurrentSessionClosedAsync()
+    {
+        if (_isDisposed) return;
+        Log.Information("Current media session closed by player. Updating media state.");
+        await UpdateCurrentSessionAsync();
     }
 
     /// <summary>
